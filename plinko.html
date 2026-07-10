@@ -2,14 +2,15 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0a0a12">
     <title>Plinko - Degen Club</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div class="container game-page">
-        <!-- Шапка -->
         <header class="game-header">
             <a href="index.html" class="back-btn">←</a>
             <h1 class="game-title">
@@ -18,7 +19,6 @@
             </h1>
         </header>
 
-        <!-- Ставка -->
         <div class="bet-section">
             <div class="bet-label">💰 Ставка</div>
             <div class="bet-input-wrapper">
@@ -29,7 +29,7 @@
                     <button class="bet-control-btn max" onclick="setMaxBet()">MAX</button>
                 </div>
             </div>
-            <div class="quick-bet-buttons">
+            <div class="quick-bet-row">
                 <button class="quick-bet-btn" onclick="setQuickBet(0.1)">10%</button>
                 <button class="quick-bet-btn" onclick="setQuickBet(0.25)">25%</button>
                 <button class="quick-bet-btn" onclick="setQuickBet(0.5)">50%</button>
@@ -37,15 +37,9 @@
             </div>
         </div>
 
-        <!-- Игровое поле - Plinko -->
-        <div class="game-field" style="padding: 20px 10px;">
-            <div class="plinko-board">
-                <!-- Колышки (8 рядов) -->
-                <div id="pegsContainer" class="plinko-pegs">
-                    <!-- Ряды будут добавлены через JS -->
-                </div>
-                
-                <!-- Приёмники с множителями -->
+        <div class="game-field" style="padding: 16px;">
+            <div class="plinko-board" id="plinkoBoard" style="position: relative; min-height: 300px;">
+                <div class="plinko-pegs" id="pegsContainer"></div>
                 <div class="plinko-buckets">
                     <div class="plinko-bucket low">×0.2</div>
                     <div class="plinko-bucket low">×0.5</div>
@@ -60,25 +54,12 @@
                     <div class="plinko-bucket low">×0.2</div>
                 </div>
             </div>
-            
-            <div id="resultDisplay" class="game-message" style="margin-top: 16px;">
-                Нажмите "БРОСИТЬ" чтобы запустить шарик!
-            </div>
+            <div id="resultDisplay" class="game-message">Нажми "БРОСИТЬ"!</div>
         </div>
 
-        <!-- Управление -->
         <button id="dropBtn" class="play-btn" onclick="dropBall()">⚡ БРОСИТЬ ШАРИК</button>
-
-        <!-- История -->
-        <div class="history-section">
-            <div class="history-title">📊 Твои последние Plinko игры</div>
-            <div class="history-list" id="plinkoHistory">
-                <div class="loading"><div class="loading-spinner"></div></div>
-            </div>
-        </div>
     </div>
 
-    <!-- Модальное окно результата -->
     <div id="resultModal" class="modal-overlay hidden">
         <div class="modal">
             <div class="modal-icon">🎉</div>
@@ -90,89 +71,27 @@
 
     <script src="app.js"></script>
     <script>
-        // Состояние
-        let isDropping = false;
-        let animationBall = null;
-
-        // Множители по позициям
         const multipliers = [0.2, 0.5, 1, 1.5, 3, 5, 3, 1.5, 1, 0.5, 0.2];
+        let isDropping = false;
 
-        // Инициализация колышков
         function initPegs() {
             const container = document.getElementById('pegsContainer');
             container.innerHTML = '';
-            
             for (let row = 0; row < 8; row++) {
                 const rowDiv = document.createElement('div');
                 rowDiv.className = 'plinko-peg-row';
-                
-                // Количество колышков в ряду (от 2 до 11)
-                const pegsInRow = row + 2;
-                const offset = Math.floor((11 - pegsInRow) / 2);
-                
+                const pegs = row + 2;
+                const offset = Math.floor((11 - pegs) / 2);
                 for (let i = 0; i < 11; i++) {
                     const peg = document.createElement('div');
                     peg.className = 'plinko-peg';
-                    peg.style.visibility = (i >= offset && i < offset + pegsInRow) ? 'visible' : 'hidden';
+                    peg.style.visibility = (i >= offset && i < offset + pegs) ? 'visible' : 'hidden';
                     rowDiv.appendChild(peg);
                 }
-                
                 container.appendChild(rowDiv);
             }
         }
 
-        // Анимация падения шарика
-        function animateBall(path, callback) {
-            const board = document.querySelector('.plinko-board');
-            const boardRect = board.getBoundingClientRect();
-            
-            // Создаём шарик
-            const ball = document.createElement('div');
-            ball.style.cssText = `
-                position: absolute;
-                width: 16px;
-                height: 16px;
-                background: linear-gradient(135deg, #f1c40f, #d4ac0d);
-                border-radius: 50%;
-                box-shadow: 0 0 10px rgba(241, 196, 15, 0.5);
-                left: calc(50% - 8px);
-                top: 0;
-                z-index: 100;
-                transition: left 0.15s ease-out, top 0.15s ease-out;
-            `;
-            board.appendChild(ball);
-            animationBall = ball;
-            
-            let position = 5; // Центральная позиция
-            let y = 10;
-            
-            function animateStep() {
-                if (path.length === 0) {
-                    // Шарик достиг низа
-                    ball.remove();
-                    callback(position);
-                    return;
-                }
-                
-                const direction = path.shift();
-                position += direction;
-                position = Math.max(0, Math.min(10, position));
-                y += 25;
-                
-                // Вычисляем X позицию
-                const pegWidth = boardRect.width / 11;
-                const x = position * pegWidth;
-                
-                ball.style.left = `${x - 8}px`;
-                ball.style.top = `${y}px`;
-                
-                setTimeout(animateStep, 150);
-            }
-            
-            animateStep();
-        }
-
-        // Сбросить шарик
         async function dropBall() {
             if (isDropping) return;
 
@@ -182,92 +101,79 @@
                 return;
             }
 
+            isDropping = true;
             const btn = document.getElementById('dropBtn');
             btn.disabled = true;
-            isDropping = true;
+            document.getElementById('resultDisplay').textContent = 'Шарик падает...';
 
-            const resultDisplay = document.getElementById('resultDisplay');
-            resultDisplay.textContent = 'Шарик падает...';
-
-            try {
-                const result = await apiRequest('/api/plinko/play', {
-                    user_id: window.currentUser.id,
-                    bet: bet
-                }, 'POST');
-
-                // Анимируем путь
-                animateBall(result.path, (finalPosition) => {
-                    const multiplier = result.multiplier;
-                    
-                    if (result.won) {
-                        resultDisplay.innerHTML = `
-                            <div style="color: var(--gold); font-size: 32px; font-weight: 700;">
-                                ×${multiplier.toFixed(2)}
-                            </div>
-                            <div style="color: var(--green);">
-                                🎉 WIN +${formatNumber(result.payout)}!
-                            </div>
-                        `;
-                        showResult(true, result.payout, multiplier.toFixed(2));
-                    } else {
-                        resultDisplay.innerHTML = `
-                            <div style="color: var(--text-muted); font-size: 24px;">
-                                ×${multiplier.toFixed(2)}
-                            </div>
-                            <div style="color: var(--red);">
-                                💸 Нет выигрыша
-                            </div>
-                        `;
-                        showResult(false, bet);
-                    }
-
-                    loadGameHistory();
-                    btn.disabled = false;
-                    isDropping = false;
-                });
-
-            } catch (error) {
-                showToast(error.message, 'error');
-                resultDisplay.textContent = 'Ошибка! Попробуйте снова.';
-                btn.disabled = false;
-                isDropping = false;
+            // Generate path
+            let position = 5;
+            const path = [];
+            for (let i = 0; i < 8; i++) {
+                const dir = position === 0 ? 1 : position === 10 ? -1 : (Math.random() > 0.5 ? 1 : -1);
+                position += dir;
+                path.push(dir);
             }
-        }
 
-        // Загрузка истории
-        async function loadGameHistory() {
-            const container = document.getElementById('plinkoHistory');
+            // Animate
+            const board = document.getElementById('plinkoBoard');
+            const boardRect = board.getBoundingClientRect();
             
-            try {
-                const history = await apiRequest(`/api/history/${window.currentUser.id}?limit=5`);
-                const plinkoGames = (history.history || []).filter(g => g.game_type === 'plinko');
-                
-                if (plinkoGames.length === 0) {
-                    container.innerHTML = '<div class="history-item">Нет игр</div>';
-                    return;
-                }
+            const ball = document.createElement('div');
+            ball.style.cssText = `
+                position: absolute;
+                width: 16px;
+                height: 16px;
+                background: linear-gradient(135deg, var(--gold), var(--gold-dark));
+                border-radius: 50%;
+                box-shadow: 0 0 15px rgba(255, 215, 0, 0.6);
+                left: calc(50% - 8px);
+                top: 10px;
+                z-index: 100;
+                transition: left 0.12s ease-out, top 0.12s ease-out;
+            `;
+            board.appendChild(ball);
 
-                container.innerHTML = plinkoGames.map(game => {
-                    const resultClass = game.result === 'win' ? 'win' : 'lose';
-                    const sign = game.result === 'win' ? '+' : '-';
-                    
-                    return `
-                        <div class="history-item ${resultClass}">
-                            <span class="result ${resultClass}">${game.result === 'win' ? 'WIN' : 'LOSE'}</span>
-                            <span class="amount">${sign}${formatNumber(game.payout)}</span>
-                        </div>
-                    `;
-                }).join('');
-            } catch (error) {
-                container.innerHTML = '<div class="history-item">Ошибка</div>';
+            let y = 10;
+            for (const dir of path) {
+                position += dir;
+                position = Math.max(0, Math.min(10, position));
+                y += 30;
+                
+                const pegWidth = boardRect.width / 11;
+                const x = position * pegWidth;
+                
+                ball.style.left = `${x - 8}px`;
+                ball.style.top = `${y}px`;
+                
+                await new Promise(r => setTimeout(r, 120));
             }
+
+            ball.remove();
+            
+            const mult = multipliers[position];
+            const payout = Math.floor(bet * mult);
+            
+            const resultDisplay = document.getElementById('resultDisplay');
+            if (mult >= 1) {
+                resultDisplay.innerHTML = `
+                    <div style="color: var(--neon-green); font-size: 28px; font-weight: 700;">×${mult}</div>
+                    <div style="color: var(--neon-green);">+${formatNumber(payout)} 🎉</div>
+                `;
+                showResult(true, payout, mult.toString());
+            } else {
+                resultDisplay.innerHTML = `
+                    <div style="color: var(--text-muted); font-size: 24px;">×${mult}</div>
+                    <div style="color: var(--neon-red);">-${formatNumber(Math.floor(bet * (1 - mult)))}</div>
+                `;
+                showResult(false, Math.floor(bet * (1 - mult)));
+            }
+
+            btn.disabled = false;
+            isDropping = false;
         }
 
-        // Инициализация
-        window.addEventListener('load', () => {
-            initPegs();
-            loadGameHistory();
-        });
+        window.addEventListener('load', initPegs);
     </script>
 </body>
 </html>

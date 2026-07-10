@@ -2,103 +2,130 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>Degen Club - Telegram Casino</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0a0a12">
+    <title>Degen Club - Casino</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <!-- Loader -->
+    <div class="loader-container" id="loader">
+        <div class="loader-logo">🎰</div>
+        <div class="loader-spinner"></div>
+        <div class="loader-text">Загрузка казино...</div>
+    </div>
+
     <div class="container">
-        <!-- Шапка с балансом -->
-        <header class="header">
-            <div class="header-top">
+        <!-- Profile Card -->
+        <div class="profile-card">
+            <div class="profile-header">
                 <div class="user-info">
-                    <div class="user-avatar">👤</div>
-                    <div class="user-details">
-                        <div class="user-name">Загрузка...</div>
-                        <div class="user-rank">🎮 Игрок</div>
+                    <div class="avatar-wrapper">
+                        <div class="avatar">👤</div>
+                        <div class="avatar-glow"></div>
+                    </div>
+                    <div>
+                        <div class="user-name" id="username">Загрузка...</div>
+                        <div class="user-rank" id="userRank">
+                            <span id="rankIcon">🎮</span>
+                            <span id="rankText">Игрок</span>
+                        </div>
                     </div>
                 </div>
-                <div class="balance-display">
-                    <div class="balance-label">Баланс</div>
-                    <div class="balance-amount">0</div>
-                </div>
+                <button class="action-btn" onclick="showTopPlayers()" style="padding: 12px;">
+                    <span class="action-icon">🏆</span>
+                </button>
             </div>
-        </header>
+        </div>
 
-        <!-- Сетка игр -->
+        <!-- Balance Card -->
+        <div class="balance-card">
+            <div class="balance-label">💰 Баланс</div>
+            <div style="display: flex; align-items: center; justify-content: center;">
+                <span class="balance-amount" id="balanceAmount">0</span>
+                <span class="coin-icon">🪙</span>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="action-buttons">
+            <button class="action-btn daily" id="dailyBtn" onclick="claimDailyBonus()">
+                <span class="action-icon">🎁</span>
+                <span class="action-text">Бонус</span>
+            </button>
+            <button class="action-btn" onclick="copyReferralLink()">
+                <span class="action-icon">👥</span>
+                <span class="action-text">Друг</span>
+            </button>
+        </div>
+
+        <!-- Games Section -->
+        <h2 class="section-title">🎮 Игры</h2>
         <div class="games-grid">
             <a href="crash.html" class="game-card">
                 <span class="game-icon">🚀</span>
                 <span class="game-name">Crash</span>
-                <span class="game-hint">Лови множитель!</span>
+                <span class="game-desc">Лови множитель!</span>
             </a>
             <a href="mines.html" class="game-card">
                 <span class="game-icon">💣</span>
                 <span class="game-name">Mines</span>
-                <span class="game-hint">Найди алмазы!</span>
+                <span class="game-desc">Найди алмазы!</span>
             </a>
             <a href="dice.html" class="game-card">
                 <span class="game-icon">🎲</span>
                 <span class="game-name">Dice</span>
-                <span class="game-hint">Больше/Меньше</span>
+                <span class="game-desc">Больше/Меньше</span>
             </a>
             <a href="coinflip.html" class="game-card">
                 <span class="game-icon">🪙</span>
                 <span class="game-name">Coinflip</span>
-                <span class="game-hint">Орел или решка?</span>
+                <span class="game-desc">Орел или решка?</span>
             </a>
             <a href="roulette.html" class="game-card">
                 <span class="game-icon">🎡</span>
                 <span class="game-name">Roulette</span>
-                <span class="game-hint">Крути колесо!</span>
+                <span class="game-desc">Крути колесо!</span>
             </a>
             <a href="plinko.html" class="game-card">
                 <span class="game-icon">⚡</span>
                 <span class="game-name">Plinko</span>
-                <span class="game-hint">Шарик, вперёд!</span>
+                <span class="game-desc">Шарик, вперёд!</span>
             </a>
             <a href="tower.html" class="game-card">
                 <span class="game-icon">🗼</span>
                 <span class="game-name">Tower</span>
-                <span class="game-hint">Выбери дверь!</span>
+                <span class="game-desc">Выбери дверь!</span>
             </a>
             <a href="slots.html" class="game-card">
                 <span class="game-icon">🎰</span>
                 <span class="game-name">Slots</span>
-                <span class="game-hint">Крути барабаны!</span>
+                <span class="game-desc">Крути барабаны!</span>
             </a>
         </div>
 
-        <!-- Кнопки действий -->
-        <div class="actions-grid">
-            <button class="action-btn daily" onclick="claimDailyBonus()">
-                🎁 Ежедневный бонус
-            </button>
-            <button class="action-btn" onclick="showTopPlayers()">
-                🏆 Топ игроков
-            </button>
-            <button class="action-btn" onclick="inviteFriend()">
-                👥 Пригласить друга
-            </button>
-            <button class="action-btn" onclick="window.location.href='profile.html'">
-                👤 Профиль
-            </button>
-        </div>
-
-        <!-- Live-лента -->
+        <!-- Live Wins Ticker -->
         <div class="live-ticker">
-            <div class="ticker-label">🔴 LIVE ВЫИГРЫШИ</div>
+            <div class="ticker-header">
+                <div class="live-dot"></div>
+                <span class="ticker-title">Live Wins</span>
+            </div>
             <div class="ticker-track">
-                <div class="ticker-content">
-                    <span class="ticker-item">Загрузка...</span>
+                <div class="ticker-content" id="tickerContent">
+                    <span class="ticker-item">
+                        <span class="username">Loading...</span> выиграл
+                        <span class="win-amount">0</span> в
+                        <span class="game-name">...</span>
+                    </span>
                 </div>
             </div>
         </div>
 
-        <!-- Статистика -->
+        <!-- Recent Games -->
         <div class="history-section">
-            <div class="history-title">📊 Твои последние игры</div>
+            <div class="history-title">📊 Последние игры</div>
             <div class="history-list" id="userHistory">
                 <div class="loading">
                     <div class="loading-spinner"></div>
@@ -107,75 +134,130 @@
             </div>
         </div>
 
-        <!-- Footer -->
         <footer class="footer">
-            <p>Degen Club © 2024</p>
-            <p>Виртуальная валюта • Без реальных денег</p>
+            <p>🎰 Degen Club © 2024</p>
+            <p>Удачи, игрок! 🍀</p>
         </footer>
     </div>
 
     <script src="app.js"></script>
     <script>
-        // Загрузка истории игр при загрузке страницы
+        // Initialize app
         document.addEventListener('DOMContentLoaded', async () => {
-            await loadUserHistory();
+            // Hide loader after everything loads
+            setTimeout(() => {
+                document.getElementById('loader').classList.add('hidden');
+            }, 800);
+            
+            await loadUserData();
+            loadUserHistory();
+            startLiveTicker();
         });
 
-        // Загрузка истории игр пользователя
+        // Copy referral link
+        function copyReferralLink() {
+            const refLink = `https://t.me/DegenClubCasinoBot?start=ref_${window.currentUser?.id || 0}`;
+            copyToClipboard(refLink);
+            showToast('Ссылка скопирована!', 'success');
+        }
+
+        // Load user history
         async function loadUserHistory() {
-            const historyContainer = document.getElementById('userHistory');
-            
+            const container = document.getElementById('userHistory');
             if (!window.currentUser) {
-                historyContainer.innerHTML = '<div class="history-item">Начните игру!</div>';
+                container.innerHTML = '<div class="history-item"><span class="result">Начните игру!</span></div>';
                 return;
             }
 
             try {
                 const history = await apiRequest(`/api/history/${window.currentUser.id}?limit=5`);
-                
                 if (!history.history || history.history.length === 0) {
-                    historyContainer.innerHTML = '<div class="history-item">Пока нет игр. Удачи!</div>';
+                    container.innerHTML = '<div class="history-item"><span class="result">Пока нет игр. Удачи!</span></div>';
                     return;
                 }
 
-                const gameNames = {
-                    'crash': 'Crash',
-                    'mines': 'Mines',
-                    'dice': 'Dice',
-                    'coinflip': 'Coinflip',
-                    'roulette': 'Roulette',
-                    'plinko': 'Plinko',
-                    'tower': 'Tower',
-                    'slots': 'Slots',
-                    'daily_bonus': 'Бонус',
+                const names = {
+                    'crash': 'Crash', 'mines': 'Mines', 'dice': 'Dice',
+                    'coinflip': 'Coin', 'roulette': 'Roulette', 'plinko': 'Plinko',
+                    'tower': 'Tower', 'slots': 'Slots', 'daily_bonus': 'Бонус',
                     'referral_bonus': 'Реферал'
                 };
 
-                historyContainer.innerHTML = history.history.map(game => {
-                    const gameName = gameNames[game.game_type] || game.game_type;
-                    const resultClass = game.result === 'win' ? 'win' : 'lose';
-                    const resultText = game.result === 'win' ? '+' : '-';
-                    
+                container.innerHTML = history.history.map(game => {
+                    const name = names[game.game_type] || game.game_type;
+                    const cls = game.result === 'win' ? 'win' : 'lose';
+                    const sign = game.result === 'win' ? '+' : '-';
                     return `
-                        <div class="history-item ${resultClass}">
-                            <span class="result ${resultClass}">${gameName}</span>
-                            <span class="amount ${resultClass}">${resultText}${formatNumber(game.payout)}</span>
+                        <div class="history-item ${cls}">
+                            <span class="result ${cls}">${name}</span>
+                            <span class="amount ${cls}">${sign}${formatNumber(game.payout)}</span>
                         </div>
                     `;
                 }).join('');
             } catch (error) {
-                console.error('Ошибка загрузки истории:', error);
-                historyContainer.innerHTML = '<div class="history-item">Ошибка загрузки</div>';
+                container.innerHTML = '<div class="history-item">Ошибка загрузки</div>';
             }
         }
 
-        // Пригласить друга
-        function inviteFriend() {
-            const botUsername = 'YOUR_BOT_USERNAME'; // Замените на имя вашего бота
-            const refLink = `https://t.me/${botUsername}?start=ref_${window.currentUser?.id || 0}`;
-            
-            copyToClipboard(refLink);
-            showToast('Реферальная ссылка скопирована!', 'success');
+        // Update balance display
+        function updateBalanceDisplay(balance) {
+            document.getElementById('balanceAmount').textContent = formatNumber(balance);
+        }
+
+        // Update rank display
+        function updateRankDisplay(emoji, title) {
+            document.getElementById('rankIcon').textContent = emoji;
+            document.getElementById('rankText').textContent = title;
+        }
+
+        // Update username
+        function updateUsernameDisplay(name) {
+            document.getElementById('username').textContent = name;
+        }
+
+        // Load user data
+        async function loadUserData() {
+            if (!window.currentUser) return;
+            try {
+                const user = await apiRequest(`/api/user/${window.currentUser.id}`);
+                updateBalanceDisplay(user.balance);
+                updateRankDisplay(user.rank_emoji, user.rank_title);
+                updateUsernameDisplay(user.username || currentUser.first_name || 'Anonymous');
+            } catch (error) {
+                console.error('Error loading user:', error);
+            }
+        }
+
+        // Live ticker
+        async function startLiveTicker() {
+            const container = document.getElementById('tickerContent');
+            try {
+                const result = await apiRequest('/api/live-wins?limit=20');
+                const wins = result.wins || [];
+                
+                if (wins.length === 0) {
+                    container.innerHTML = '<span class="ticker-item">Пока нет выигрышей. Будь первым!</span>';
+                    return;
+                }
+
+                const names = {
+                    'crash': 'Crash', 'mines': 'Mines', 'dice': 'Dice',
+                    'coinflip': 'Coin', 'roulette': 'Roulette', 'plinko': 'Plinko',
+                    'tower': 'Tower', 'slots': 'Slots'
+                };
+
+                const content = wins.map(win => `
+                    <span class="ticker-item">
+                        <span class="username">${win.username || 'Anonymous'}</span> выиграл
+                        <span class="win-amount">${formatNumber(win.payout)}</span> в
+                        <span class="game-name">${names[win.game_type] || win.game_type}</span>
+                    </span>
+                `).join('');
+
+                container.innerHTML = content + content; // Duplicate for seamless scroll
+            } catch (error) {
+                container.innerHTML = '<span class="ticker-item">Загрузка...</span>';
+            }
         }
     </script>
 </body>

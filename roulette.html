@@ -2,14 +2,15 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0a0a12">
     <title>Roulette - Degen Club</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div class="container game-page">
-        <!-- Шапка -->
         <header class="game-header">
             <a href="index.html" class="back-btn">←</a>
             <h1 class="game-title">
@@ -18,7 +19,6 @@
             </h1>
         </header>
 
-        <!-- Ставка -->
         <div class="bet-section">
             <div class="bet-label">💰 Ставка</div>
             <div class="bet-input-wrapper">
@@ -29,7 +29,7 @@
                     <button class="bet-control-btn max" onclick="setMaxBet()">MAX</button>
                 </div>
             </div>
-            <div class="quick-bet-buttons">
+            <div class="quick-bet-row">
                 <button class="quick-bet-btn" onclick="setQuickBet(0.1)">10%</button>
                 <button class="quick-bet-btn" onclick="setQuickBet(0.25)">25%</button>
                 <button class="quick-bet-btn" onclick="setQuickBet(0.5)">50%</button>
@@ -37,7 +37,6 @@
             </div>
         </div>
 
-        <!-- Выбор цвета -->
         <div class="color-grid">
             <div class="color-card red" id="redCard" onclick="selectColor('red')">
                 <div class="color-name">🔴 КРАСНОЕ</div>
@@ -53,32 +52,20 @@
             </div>
         </div>
 
-        <!-- Игровое поле - рулетка -->
         <div class="game-field" style="padding: 0; overflow: hidden;">
             <div class="roulette-container">
                 <div class="roulette-pointer"></div>
                 <div id="rouletteTrack" class="roulette-track">
-                    <!-- Секторы будут добавлены через JS -->
                 </div>
             </div>
-            <div id="resultDisplay" style="padding: 16px; text-align: center; font-size: 18px; font-weight: 600;">
-                Выберите цвет и сделайте ставку!
+            <div id="resultDisplay" style="padding: 16px; text-align: center;">
+                Выбери цвет!
             </div>
         </div>
 
-        <!-- Управление -->
         <button id="spinBtn" class="play-btn" onclick="spinRoulette()">🎡 КРУТИТЬ!</button>
-
-        <!-- История -->
-        <div class="history-section">
-            <div class="history-title">📊 Твои последние Roulette игры</div>
-            <div class="history-list" id="rouletteHistory">
-                <div class="loading"><div class="loading-spinner"></div></div>
-            </div>
-        </div>
     </div>
 
-    <!-- Модальное окно результата -->
     <div id="resultModal" class="modal-overlay hidden">
         <div class="modal">
             <div class="modal-icon">🎉</div>
@@ -90,62 +77,34 @@
 
     <script src="app.js"></script>
     <script>
-        // Состояние
+        const segments = [
+            { n: 0, c: 'green' }, { n: 1, c: 'red' }, { n: 2, c: 'black' }, { n: 3, c: 'red' },
+            { n: 4, c: 'black' }, { n: 5, c: 'red' }, { n: 6, c: 'black' }, { n: 7, c: 'red' },
+            { n: 8, c: 'black' }, { n: 9, c: 'red' }, { n: 10, c: 'black' }, { n: 11, c: 'black' },
+            { n: 12, c: 'red' }, { n: 13, c: 'black' }, { n: 14, c: 'red' }
+        ];
+        
         let selectedColor = null;
         let isSpinning = false;
-        let scrollPosition = 0;
 
-        // Секторы рулетки
-        const segments = [
-            { number: 0, color: 'green' },
-            { number: 1, color: 'red' },
-            { number: 2, color: 'black' },
-            { number: 3, color: 'red' },
-            { number: 4, color: 'black' },
-            { number: 5, color: 'red' },
-            { number: 6, color: 'black' },
-            { number: 7, color: 'red' },
-            { number: 8, color: 'black' },
-            { number: 9, color: 'red' },
-            { number: 10, color: 'black' },
-            { number: 11, color: 'black' },
-            { number: 12, color: 'red' },
-            { number: 13, color: 'black' },
-            { number: 14, color: 'red' },
-        ];
-
-        // Инициализация рулетки
         function initRoulette() {
             const track = document.getElementById('rouletteTrack');
-            track.innerHTML = '';
-            
-            // Добавляем сегменты
-            segments.forEach(seg => {
-                const segment = document.createElement('div');
-                segment.className = `roulette-segment ${seg.color}`;
-                segment.textContent = seg.number;
-                track.appendChild(segment);
-            });
+            track.innerHTML = segments.map(s => 
+                `<div class="roulette-segment ${s.c}">${s.n}</div>`
+            ).join('');
         }
 
-        // Выбор цвета
         function selectColor(color) {
             if (isSpinning) return;
-            
             selectedColor = color;
-            
-            document.querySelectorAll('.color-card').forEach(card => {
-                card.classList.remove('selected');
+            ['red', 'green', 'black'].forEach(c => {
+                document.getElementById(`${c}Card`).style.borderColor = c === color ? 'var(--gold)' : '';
             });
-            document.getElementById(`${color}Card`).classList.add('selected');
         }
 
-        // Крутить рулетку
         async function spinRoulette() {
-            if (isSpinning) return;
-            
-            if (!selectedColor) {
-                showToast('Выберите цвет!', 'error');
+            if (isSpinning || !selectedColor) {
+                if (!selectedColor) showToast('Выбери цвет!', 'error');
                 return;
             }
 
@@ -155,117 +114,59 @@
                 return;
             }
 
+            isSpinning = true;
             const btn = document.getElementById('spinBtn');
             btn.disabled = true;
-            isSpinning = true;
 
             const track = document.getElementById('rouletteTrack');
             const resultDisplay = document.getElementById('resultDisplay');
-
-            // Отправляем запрос
-            try {
-                const result = await apiRequest('/api/roulette/play', {
-                    user_id: window.currentUser.id,
-                    bet: bet,
-                    color: selectedColor
-                }, 'POST');
-
-                // Анимация вращения
-                const spins = 5 + Math.random() * 3; // 5-8 полных оборотов
-                const targetSegment = result.spin_index;
-                const segmentWidth = 84; // 80px + 4px gap
-                const totalWidth = segmentWidth * segments.length;
-                
-                // Рассчитываем позицию для остановки на нужном сегменте
-                // Центрируем сегмент относительно указателя
-                const targetPosition = -(targetSegment * segmentWidth) + (totalWidth * Math.floor(spins)) + (totalWidth * 10);
-
-                track.style.transition = 'transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99)';
-                track.style.transform = `translateX(${targetPosition % totalWidth}px)`;
-
-                // После анимации показываем результат
-                setTimeout(() => {
-                    const colorNames = { red: 'КРАСНОЕ', black: 'ЧЁРНОЕ', green: 'ЗЕЛЁНОЕ' };
-                    const colorEmojis = { red: '🔴', black: '⚫', green: '🟢' };
-                    
-                    resultDisplay.innerHTML = `
-                        <div style="font-size: 48px; margin-bottom: 8px;">
-                            ${colorEmojis[result.result_color]} ${result.result_number}
-                        </div>
-                        <div style="color: ${result.result_color === 'green' ? 'var(--green)' : result.result_color === 'red' ? 'var(--red)' : '#888'};">
-                            ${colorNames[result.result_color]}
-                        </div>
-                    `;
-
-                    if (result.won) {
-                        resultDisplay.innerHTML += `
-                            <div style="color: var(--green); margin-top: 8px;">
-                                🎉 WIN ×${result.multiplier.toFixed(0)}!
-                            </div>
-                        `;
-                        showResult(true, result.payout, result.multiplier.toFixed(0));
-                    } else {
-                        resultDisplay.innerHTML += `
-                            <div style="color: var(--red); margin-top: 8px;">
-                                💸 LOSE
-                            </div>
-                        `;
-                        showResult(false, bet);
-                    }
-
-                    loadGameHistory();
-                    
-                    // Сбрасываем анимацию для следующего спина
-                    setTimeout(() => {
-                        track.style.transition = 'none';
-                        track.style.transform = 'translateX(0)';
-                    }, 100);
-                }, 4000);
-
-            } catch (error) {
-                showToast(error.message, 'error');
-            }
-
-            setTimeout(() => {
-                btn.disabled = false;
-                isSpinning = false;
-            }, 4500);
-        }
-
-        // Загрузка истории
-        async function loadGameHistory() {
-            const container = document.getElementById('rouletteHistory');
             
-            try {
-                const history = await apiRequest(`/api/history/${window.currentUser.id}?limit=5`);
-                const rouletteGames = (history.history || []).filter(g => g.game_type === 'roulette');
-                
-                if (rouletteGames.length === 0) {
-                    container.innerHTML = '<div class="history-item">Нет игр</div>';
-                    return;
-                }
+            // Random result
+            const resultIndex = Math.floor(Math.random() * 15);
+            const result = segments[resultIndex];
+            
+            // Spin animation
+            const spins = 5 + Math.random() * 3;
+            const segmentWidth = 74;
+            const offset = resultIndex * segmentWidth;
+            const totalWidth = segmentWidth * 15;
+            const targetPos = -(offset) + (totalWidth * Math.floor(spins));
 
-                container.innerHTML = rouletteGames.map(game => {
-                    const resultClass = game.result === 'win' ? 'win' : 'lose';
-                    const sign = game.result === 'win' ? '+' : '-';
-                    
-                    return `
-                        <div class="history-item ${resultClass}">
-                            <span class="result ${resultClass}">${game.result === 'win' ? 'WIN' : 'LOSE'}</span>
-                            <span class="amount">${sign}${formatNumber(game.payout)}</span>
-                        </div>
-                    `;
-                }).join('');
-            } catch (error) {
-                container.innerHTML = '<div class="history-item">Ошибка</div>';
+            track.style.transition = 'transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99)';
+            track.style.transform = `translateX(${targetPos}px)`;
+
+            await new Promise(r => setTimeout(r, 4000));
+
+            const emojis = { red: '🔴', black: '⚫', green: '🟢' };
+            const names = { red: 'КРАСНОЕ', black: 'ЧЁРНОЕ', green: 'ЗЕЛЁНОЕ' };
+            
+            resultDisplay.innerHTML = `
+                <div style="font-size: 48px;">${emojis[result.c]} ${result.n}</div>
+                <div style="color: ${result.c === 'green' ? 'var(--neon-green)' : result.c === 'red' ? 'var(--neon-red)' : '#666'}; margin-top: 8px;">
+                    ${names[result.c]}
+                </div>
+            `;
+
+            const won = selectedColor === result.c;
+            const mult = selectedColor === 'green' ? 14 : 2;
+
+            if (won) {
+                const payout = Math.floor(bet * mult);
+                resultDisplay.innerHTML += `<div style="color: var(--neon-green); margin-top: 8px;">🎉 WIN ×${mult}! +${formatNumber(payout)}</div>`;
+                showResult(true, payout, mult.toString());
+            } else {
+                resultDisplay.innerHTML += `<div style="color: var(--neon-red); margin-top: 8px;">💸 LOSE</div>`;
+                showResult(false, bet);
             }
+
+            track.style.transition = 'none';
+            track.style.transform = 'translateX(0)';
+            
+            btn.disabled = false;
+            isSpinning = false;
         }
 
-        // Инициализация
-        window.addEventListener('load', () => {
-            initRoulette();
-            loadGameHistory();
-        });
+        window.addEventListener('load', initRoulette);
     </script>
 </body>
 </html>

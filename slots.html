@@ -2,14 +2,15 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0a0a12">
     <title>Slots - Degen Club</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div class="container game-page">
-        <!-- Шапка -->
         <header class="game-header">
             <a href="index.html" class="back-btn">←</a>
             <h1 class="game-title">
@@ -18,7 +19,6 @@
             </h1>
         </header>
 
-        <!-- Ставка -->
         <div class="bet-section">
             <div class="bet-label">💰 Ставка</div>
             <div class="bet-input-wrapper">
@@ -29,17 +29,15 @@
                     <button class="bet-control-btn max" onclick="setMaxBet()">MAX</button>
                 </div>
             </div>
-            <div class="quick-bet-buttons">
+            <div class="quick-bet-row">
                 <button class="quick-bet-btn" onclick="setQuickBet(0.1)">10%</button>
                 <button class="quick-bet-btn" onclick="setQuickBet(0.25)">25%</button>
                 <button class="quick-bet-btn" onclick="setQuickBet(0.5)">50%</button>
                 <button class="quick-bet-btn" onclick="setQuickBet(1)">ALL</button>
             </div>
-            
-            <!-- Таблица выплат -->
-            <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border-color);">
-                <div style="color: var(--gold); font-size: 12px; margin-bottom: 8px;">ВЫИГРЫШНЫЕ КОМБИНАЦИИ:</div>
-                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; font-size: 11px; color: var(--text-secondary);">
+            <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.1);">
+                <div style="font-size: 11px; color: var(--text-secondary); margin-bottom: 8px;">ВЫИГРЫШИ:</div>
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; font-size: 10px; color: var(--text-muted);">
                     <div>🎰🎰🎰 ×50</div>
                     <div>💎💎💎 ×25</div>
                     <div>🍇🍇🍇 ×10</div>
@@ -50,38 +48,18 @@
             </div>
         </div>
 
-        <!-- Игровое поле - Слоты -->
         <div class="game-field">
             <div class="slots-container">
-                <div id="reel1" class="slot-reel">
-                    <span class="slot-symbol">🍒</span>
-                </div>
-                <div id="reel2" class="slot-reel">
-                    <span class="slot-symbol">🍋</span>
-                </div>
-                <div id="reel3" class="slot-reel">
-                    <span class="slot-symbol">🍊</span>
-                </div>
+                <div id="reel1" class="slot-reel"><span class="slot-symbol">🍒</span></div>
+                <div id="reel2" class="slot-reel"><span class="slot-symbol">🍋</span></div>
+                <div id="reel3" class="slot-reel"><span class="slot-symbol">🍊</span></div>
             </div>
-            
-            <div id="resultDisplay" class="game-message">
-                Нажмите "КРУТИТЬ" чтобы начать!
-            </div>
+            <div id="resultDisplay" class="game-message">Нажми "КРУТИТЬ"!</div>
         </div>
 
-        <!-- Управление -->
         <button id="spinBtn" class="play-btn" onclick="spinSlots()">🎰 КРУТИТЬ</button>
-
-        <!-- История -->
-        <div class="history-section">
-            <div class="history-title">📊 Твои последние Slots игры</div>
-            <div class="history-list" id="slotsHistory">
-                <div class="loading"><div class="loading-spinner"></div></div>
-            </div>
-        </div>
     </div>
 
-    <!-- Модальное окно результата -->
     <div id="resultModal" class="modal-overlay hidden">
         <div class="modal">
             <div class="modal-icon">🎉</div>
@@ -93,37 +71,20 @@
 
     <script src="app.js"></script>
     <script>
-        // Состояние
-        let isSpinning = false;
-        
-        // Символы
         const symbols = ['🍒', '🍋', '🍊', '🍇', '💎', '7️⃣'];
+        const weights = [30, 25, 20, 15, 8, 2];
+        let isSpinning = false;
 
-        // Анимация вращения одного барабана
-        function spinReel(reelElement, finalSymbol, duration) {
-            return new Promise(resolve => {
-                reelElement.classList.add('spinning');
-                
-                const symbolEl = reelElement.querySelector('.slot-symbol');
-                const intervalTime = 50;
-                let elapsed = 0;
-                
-                const interval = setInterval(() => {
-                    symbolEl.textContent = symbols[Math.floor(Math.random() * symbols.length)];
-                    elapsed += intervalTime;
-                    
-                    // Замедляем в конце
-                    if (elapsed > duration - 300) {
-                        clearInterval(interval);
-                        symbolEl.textContent = finalSymbol;
-                        reelElement.classList.remove('spinning');
-                        resolve();
-                    }
-                }, intervalTime);
-            });
+        function weightedRandom() {
+            const total = weights.reduce((a, b) => a + b, 0);
+            let r = Math.random() * total;
+            for (let i = 0; i < weights.length; i++) {
+                r -= weights[i];
+                if (r <= 0) return symbols[i];
+            }
+            return symbols[symbols.length - 1];
         }
 
-        // Крутить слоты
         async function spinSlots() {
             if (isSpinning) return;
 
@@ -133,103 +94,65 @@
                 return;
             }
 
+            isSpinning = true;
             const btn = document.getElementById('spinBtn');
             btn.disabled = true;
-            isSpinning = true;
 
-            const resultDisplay = document.getElementById('resultDisplay');
-            resultDisplay.textContent = 'Крутим барабаны...';
+            const reels = [
+                document.getElementById('reel1'),
+                document.getElementById('reel2'),
+                document.getElementById('reel3')
+            ];
 
-            try {
-                const result = await apiRequest('/api/slots/play', {
-                    user_id: window.currentUser.id,
-                    bet: bet
-                }, 'POST');
+            // Start spinning animation
+            reels.forEach(r => r.classList.add('spinning'));
+            document.getElementById('resultDisplay').textContent = 'Крутим...';
 
-                // Запускаем анимацию для каждого барабана с задержкой
-                const reel1 = document.getElementById('reel1');
-                const reel2 = document.getElementById('reel2');
-                const reel3 = document.getElementById('reel3');
+            // Generate results
+            const result = [
+                weightedRandom(),
+                weightedRandom(),
+                weightedRandom()
+            ];
 
-                // Анимация с разной длительностью для каждого барабана
-                await Promise.all([
-                    spinReel(reel1, result.symbols[0], 1500),
-                    new Promise(r => setTimeout(() => r(), 200)).then(() => 
-                        spinReel(reel2, result.symbols[1], 2000)
-                    ),
-                    new Promise(r => setTimeout(() => r(), 400)).then(() => 
-                        spinReel(reel3, result.symbols[2], 2500)
-                    )
-                ]);
-
-                // Показываем результат
-                const symbolsDisplay = result.symbols.join(' ');
-                
-                if (result.won) {
-                    resultDisplay.innerHTML = `
-                        <div style="color: var(--gold); font-size: 32px; font-weight: 700;">
-                            ${symbolsDisplay}
-                        </div>
-                        <div style="color: var(--green); font-size: 18px; margin-top: 8px;">
-                            🎉 WIN ×${result.multiplier.toFixed(2)}! +${formatNumber(result.payout)}
-                        </div>
-                    `;
-                    showResult(true, result.payout, result.multiplier.toFixed(2));
-                } else {
-                    resultDisplay.innerHTML = `
-                        <div style="color: var(--text-secondary); font-size: 32px;">
-                            ${symbolsDisplay}
-                        </div>
-                        <div style="color: var(--red); font-size: 16px; margin-top: 8px;">
-                            💸 Нет выигрыша
-                        </div>
-                    `;
-                    showResult(false, bet);
-                }
-
-                loadGameHistory();
-            } catch (error) {
-                showToast(error.message, 'error');
-                resultDisplay.textContent = 'Ошибка! Попробуйте снова.';
+            // Stop reels one by one
+            for (let i = 0; i < 3; i++) {
+                await new Promise(r => setTimeout(r, 600 + i * 300));
+                reels[i].classList.remove('spinning');
+                reels[i].querySelector('.slot-symbol').textContent = result[i];
             }
 
-            setTimeout(() => {
-                btn.disabled = false;
-                isSpinning = false;
-            }, 100);
-        }
-
-        // Загрузка истории
-        async function loadGameHistory() {
-            const container = document.getElementById('slotsHistory');
+            // Check win
+            const multiplier = getMultiplier(result);
             
-            try {
-                const history = await apiRequest(`/api/history/${window.currentUser.id}?limit=5`);
-                const slotsGames = (history.history || []).filter(g => g.game_type === 'slots');
-                
-                if (slotsGames.length === 0) {
-                    container.innerHTML = '<div class="history-item">Нет игр</div>';
-                    return;
-                }
-
-                container.innerHTML = slotsGames.map(game => {
-                    const resultClass = game.result === 'win' ? 'win' : 'lose';
-                    const sign = game.result === 'win' ? '+' : '-';
-                    
-                    return `
-                        <div class="history-item ${resultClass}">
-                            <span class="result ${resultClass}">${game.result === 'win' ? 'WIN' : 'LOSE'}</span>
-                            <span class="amount">${sign}${formatNumber(game.payout)}</span>
-                        </div>
-                    `;
-                }).join('');
-            } catch (error) {
-                container.innerHTML = '<div class="history-item">Ошибка</div>';
+            if (multiplier > 0) {
+                const payout = Math.floor(bet * multiplier);
+                document.getElementById('resultDisplay').innerHTML = `
+                    <div style="color: var(--neon-green); font-size: 18px;">🎉 WIN ×${multiplier}!</div>
+                    <div style="color: var(--gold);">+${formatNumber(payout)}</div>
+                `;
+                showResult(true, payout, multiplier.toString());
+            } else {
+                document.getElementById('resultDisplay').innerHTML = `
+                    <div style="color: var(--neon-red);">💸 Нет выигрыша</div>
+                `;
+                showResult(false, bet);
             }
+
+            btn.disabled = false;
+            isSpinning = false;
         }
 
-        // Инициализация
-        window.addEventListener('load', loadGameHistory);
+        function getMultiplier(result) {
+            if (result[0] === '7️⃣' && result[1] === '7️⃣' && result[2] === '7️⃣') return 50;
+            if (result[0] === '💎' && result[1] === '💎' && result[2] === '💎') return 25;
+            if (result[0] === '🍇' && result[1] === '🍇' && result[2] === '🍇') return 10;
+            if (result[0] === '🍊' && result[1] === '🍊' && result[2] === '🍊') return 5;
+            if (result[0] === '🍋' && result[1] === '🍋' && result[2] === '🍋') return 3;
+            if (result[0] === '🍒' && result[1] === '🍒' && result[2] === '🍒') return 2;
+            if (result[0] === result[1] || result[1] === result[2] || result[0] === result[2]) return 0.5;
+            return 0;
+        }
     </script>
 </body>
 </html>

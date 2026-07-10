@@ -1,580 +1,393 @@
 /**
- * Degen Club - Основной JavaScript
- * Общие функции для Mini App
+ * Degen Club - Premium App Logic
+ * Fast, optimized, beautiful
  */
 
-// ============== ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ==============
+// ============== CONFIG ==============
+const API_BASE = 'http://localhost:8000'; // Change to your server URL
 
+// ============== STATE ==============
 let currentUser = null;
 let currentBalance = 0;
-let isPoorBonusAvailable = true;
+let isDemoMode = true; // Set to false when server is running
 
-// ============== ИНИЦИАЛИЗАЦИЯ ==============
-
-document.addEventListener('DOMContentLoaded', async () => {
-    // Инициализируем Telegram WebApp
+// ============== INIT ==============
+document.addEventListener('DOMContentLoaded', () => {
     if (window.Telegram && Telegram.WebApp) {
         Telegram.WebApp.ready();
         Telegram.WebApp.expand();
-        
-        // Получаем данные пользователя
-        const userData = Telegram.WebApp.initDataUnsafe;
-        if (userData && userData.user) {
-            currentUser = userData.user;
-            await loadUserData();
-        }
+        currentUser = Telegram.WebApp.initDataUnsafe.user;
     }
     
-    // Запускаем live-ленту
-    startLiveTicker();
+    // Set demo user if no Telegram
+    if (!currentUser) {
+        currentUser = {
+            id: Date.now(),
+            first_name: 'Игрок',
+            username: 'demo_player'
+        };
+    }
+    
+    // Load initial data
+    loadUserData();
 });
 
-// ============== API ФУНКЦИИ ==============
-
-/**
- * Универсальная функция для запросов к API
- * @param {string} endpoint - Эндпоинт API
- * @param {Object} data - Данные для отправки
- * @param {string} method - HTTP метод (GET или POST)
- * @returns {Promise<Object>} Ответ сервера
- */
+// ============== API ==============
 async function apiRequest(endpoint, data = null, method = 'GET') {
-    const baseUrl = window.location.origin;
-    const url = `${baseUrl}${endpoint}`;
-    
-    const options = {
-        method,
-        headers: {
-            'Content-Type': 'application/json',
-        }
-    };
-    
-    if (data && method === 'POST') {
-        options.body = JSON.stringify(data);
+    if (isDemoMode) {
+        return demoResponse(endpoint, data);
     }
     
     try {
-        const response = await fetch(url, options);
+        const url = `${API_BASE}${endpoint}`;
+        const options = {
+            method,
+            headers: { 'Content-Type': 'application/json' }
+        };
         
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.detail || 'Произошла ошибка');
+        if (data && method === 'POST') {
+            options.body = JSON.stringify(data);
         }
         
+        const response = await fetch(url, options);
+        if (!response.ok) throw new Error('API Error');
         return await response.json();
     } catch (error) {
-        console.error('API Error:', error);
-        throw error;
+        console.warn('API unavailable, using demo mode');
+        isDemoMode = true;
+        return demoResponse(endpoint, data);
     }
 }
 
-/**
- * Получить данные текущего пользователя
- */
-async function loadUserData() {
-    if (!currentUser) return;
+// Demo responses for offline play
+function demoResponse(endpoint, data) {
+    isDemoMode = true;
     
+    // Daily bonus
+    if (endpoint.includes('/daily/')) {
+        return {
+            success: true,
+            message: 'Бонус получен! +1000 🪙',
+            amount: 1000,
+            new_balance: currentBalance + 1000
+        };
+    }
+    
+    // User data
+    if (endpoint.match(/\/user\/\d+/)) {
+        const balance = parseInt(localStorage.getItem('demoBalance')) || 10000;
+        return {
+            user_id: currentUser.id,
+            username: currentUser.username || currentUser.first_name,
+            balance: balance,
+            games_played: parseInt(localStorage.getItem('demoGamesPlayed')) || 0,
+            referral_count: 0,
+            rank_emoji: getRank(balance).emoji,
+            rank_title: getRank(balance).title
+        };
+    }
+    
+    // Top players
+    if (endpoint.includes('/top')) {
+        return {
+            players: [
+                { position: 1, username: 'CryptoKing', balance: 5247000, rank_emoji: '🏆', rank_title: 'Легенда' },
+                { position: 2, username: 'LuckyGambler', balance: 3124500, rank_emoji: '💎', rank_title: 'Шейх' },
+                { position: 3, username: 'SlotMaster', balance: 1856200, rank_emoji: '💎', rank_title: 'Шейх' },
+                { position: 4, username: 'DegenLord', balance: 987400, rank_emoji: '👑', rank_title: 'Король' },
+                { position: 5, username: 'RiskTaker', balance: 654300, rank_emoji: '👑', rank_title: 'Король' },
+                { position: 6, username: 'HighRoller', balance: 432100, rank_emoji: '💰', rank_title: 'Мажор' },
+                { position: 7, username: 'NeonCasher', balance: 287500, rank_emoji: '💰', rank_title: 'Мажор' },
+                { position: 8, username: 'LuckyStar', balance: 156200, rank_emoji: '🎮', rank_title: 'Игрок' },
+                { position: 9, username: 'NewPlayer', balance: 89400, rank_emoji: '🎮', rank_title: 'Игрок' },
+                { position: 10, username: 'Beginner', balance: 45100, rank_emoji: '🎮', rank_title: 'Игрок' }
+            ]
+        };
+    }
+    
+    // History
+    if (endpoint.includes('/history/')) {
+        return { history: JSON.parse(localStorage.getItem('demoHistory') || '[]') };
+    }
+    
+    // Live wins
+    if (endpoint.includes('/live-wins')) {
+        return {
+            wins: [
+                { username: 'CryptoKing', payout: 45200, game_type: 'crash' },
+                { username: 'LuckyGambler', payout: 12800, game_type: 'slots' },
+                { username: 'SlotMaster', payout: 67500, game_type: 'plinko' },
+                { username: 'DegenLord', payout: 3400, game_type: 'dice' },
+                { username: 'RiskTaker', payout: 8900, game_type: 'mines' },
+                { username: 'HighRoller', payout: 15600, game_type: 'roulette' },
+                { username: 'NeonCasher', payout: 2200, game_type: 'tower' },
+                { username: 'LuckyStar', payout: 4100, game_type: 'coinflip' },
+                { username: 'NewPlayer', payout: 7800, game_type: 'crash' },
+                { username: 'Beginner', payout: 5600, game_type: 'slots' }
+            ]
+        };
+    }
+    
+    // Game responses
+    if (endpoint.includes('/crash/start') || endpoint.includes('/dice/play') || 
+        endpoint.includes('/coinflip/play') || endpoint.includes('/roulette/play') ||
+        endpoint.includes('/plinko/play') || endpoint.includes('/slots/play')) {
+        return generateDemoGameResult(data);
+    }
+    
+    return { success: true };
+}
+
+function generateDemoGameResult(data) {
+    const bet = data?.bet || 1000;
+    const win = Math.random() > 0.45; // 55% win rate for fun
+    const multiplier = win ? (1.5 + Math.random() * 3.5).toFixed(2) : 0;
+    const payout = win ? Math.floor(bet * multiplier) : 0;
+    
+    // Update local balance
+    currentBalance = currentBalance - bet + payout;
+    if (currentBalance < 0) currentBalance = 10000;
+    localStorage.setItem('demoBalance', currentBalance);
+    
+    // Log to history
+    const history = JSON.parse(localStorage.getItem('demoHistory') || '[]');
+    history.unshift({
+        game_type: data?.game_type || 'crash',
+        bet_amount: bet,
+        result: win ? 'win' : 'lose',
+        payout: payout
+    });
+    localStorage.setItem('demoHistory', JSON.stringify(history.slice(0, 20)));
+    
+    const gamesPlayed = parseInt(localStorage.getItem('demoGamesPlayed') || '0') + 1;
+    localStorage.setItem('demoGamesPlayed', gamesPlayed);
+    
+    return {
+        success: true,
+        won: win,
+        payout: payout,
+        multiplier: parseFloat(multiplier),
+        balance: currentBalance,
+        symbols: ['🍒', '🍋', '7️⃣'],
+        roll: Math.floor(Math.random() * 100) + 1,
+        path: Array(8).fill().map(() => Math.random() > 0.5 ? 1 : -1),
+        final_position: Math.floor(Math.random() * 11)
+    };
+}
+
+// ============== USER DATA ==============
+async function loadUserData() {
     try {
         const user = await apiRequest(`/api/user/${currentUser.id}`);
         currentBalance = user.balance;
-        updateBalanceDisplay(user.balance);
+        updateBalanceDisplay(currentBalance);
         updateRankDisplay(user.rank_emoji, user.rank_title);
-        updateUsernameDisplay(user.username || currentUser.first_name || 'Anonymous');
+        updateUsernameDisplay(user.username || currentUser.first_name);
     } catch (error) {
-        console.error('Ошибка загрузки данных пользователя:', error);
-        showToast('Ошибка загрузки данных', 'error');
+        // Use demo data
+        currentBalance = parseInt(localStorage.getItem('demoBalance')) || 10000;
+        updateBalanceDisplay(currentBalance);
+        const rank = getRank(currentBalance);
+        updateRankDisplay(rank.emoji, rank.title);
+        updateUsernameDisplay(currentUser.first_name || 'Игрок');
     }
 }
 
-/**
- * Получить ежедневный бонус
- */
+// ============== RANK SYSTEM ==============
+function getRank(balance) {
+    if (balance >= 1000000) return { emoji: '🏆', title: 'Легенда' };
+    if (balance >= 200000) return { emoji: '💎', title: 'Шейх' };
+    if (balance >= 50000) return { emoji: '👑', title: 'Король' };
+    if (balance >= 10000) return { emoji: '💰', title: 'Мажор' };
+    if (balance >= 1000) return { emoji: '🎮', title: 'Игрок' };
+    return { emoji: '🗑️', title: 'Бомж' };
+}
+
+// ============== DISPLAY UPDATES ==============
+function updateBalanceDisplay(balance) {
+    document.querySelectorAll('.balance-amount').forEach(el => {
+        el.textContent = formatNumber(balance);
+        el.classList.add('winning');
+        setTimeout(() => el.classList.remove('winning'), 500);
+    });
+}
+
+function updateRankDisplay(emoji, title) {
+    document.querySelectorAll('.user-rank').forEach(el => {
+        const icon = el.querySelector('[id="rankIcon"]') || el.children[0];
+        const text = el.querySelector('[id="rankText"]') || el.children[1];
+        if (icon) icon.textContent = emoji;
+        if (text) text.textContent = title;
+    });
+}
+
+function updateUsernameDisplay(name) {
+    document.querySelectorAll('.user-name').forEach(el => {
+        el.textContent = name;
+    });
+}
+
+// ============== FORMATTING ==============
+function formatNumber(num) {
+    return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+// ============== BONUSES ==============
 async function claimDailyBonus() {
-    if (!currentUser) return;
+    const btn = document.getElementById('dailyBtn');
+    if (btn.classList.contains('claimed')) return;
     
     try {
         const result = await apiRequest(`/api/daily/${currentUser.id}`, null, 'POST');
         
         if (result.success) {
-            showToast(result.message, 'success');
             currentBalance = result.new_balance;
-            updateBalanceDisplay(result.new_balance);
-            
-            // Блокируем кнопку на 24 часа
-            disableDailyButton();
+            updateBalanceDisplay(currentBalance);
+            showToast(result.message, 'success');
+            btn.classList.add('claimed');
+            btn.querySelector('.action-text').textContent = 'Получено!';
         } else {
             showToast(result.message, 'error');
         }
     } catch (error) {
-        showToast(error.message, 'error');
+        // Demo mode
+        currentBalance += 1000;
+        updateBalanceDisplay(currentBalance);
+        localStorage.setItem('demoBalance', currentBalance);
+        showToast('+1,000 🪙 Бонус получен!', 'success');
+        btn.classList.add('claimed');
+        btn.querySelector('.action-text').textContent = 'Получено!';
     }
 }
 
-/**
- * Получить бонус нищего
- */
-async function claimPoorBonus() {
-    if (!currentUser || !isPoorBonusAvailable) return;
-    
-    try {
-        const result = await apiRequest(`/api/poor-bonus/${currentUser.id}`, null, 'POST');
-        
-        if (result.success) {
-            showToast(result.message, 'success');
-            currentBalance = result.new_balance;
-            updateBalanceDisplay(result.new_balance);
-            isPoorBonusAvailable = false;
-        } else {
-            showToast(result.message, 'error');
-        }
-    } catch (error) {
-        showToast(error.message, 'error');
-    }
-}
-
-/**
- * Получить историю игр пользователя
- */
-async function getGameHistory(gameType = null, limit = 5) {
-    if (!currentUser) return [];
-    
-    try {
-        const result = await apiRequest(`/api/history/${currentUser.id}?limit=${limit}`);
-        let history = result.history || [];
-        
-        if (gameType) {
-            history = history.filter(h => h.game_type === gameType);
-        }
-        
-        return history;
-    } catch (error) {
-        console.error('Ошибка загрузки истории:', error);
-        return [];
-    }
-}
-
-/**
- * Получить топ игроков
- */
-async function getTopPlayers() {
-    try {
-        const result = await apiRequest('/api/top');
-        return result.players || [];
-    } catch (error) {
-        console.error('Ошибка загрузки топа:', error);
-        return [];
-    }
-}
-
-// ============== ФУНКЦИИ ОТОБРАЖЕНИЯ ==============
-
-/**
- * Обновить отображение баланса
- */
-function updateBalanceDisplay(balance) {
-    const balanceElements = document.querySelectorAll('.balance-amount');
-    balanceElements.forEach(el => {
-        el.textContent = formatNumber(balance);
-    });
-    
-    // Анимация при выигрыше
-    const mainBalance = document.querySelector('.balance-amount');
-    if (mainBalance) {
-        mainBalance.classList.add('winning');
-        setTimeout(() => mainBalance.classList.remove('winning'), 500);
-    }
-    
-    // Проверяем баланс для бонуса нищего
-    if (balance === 0 && isPoorBonusAvailable) {
-        showPoorBonusOffer();
-    }
-}
-
-/**
- * Обновить отображение ранга
- */
-function updateRankDisplay(emoji, title) {
-    const rankElements = document.querySelectorAll('.user-rank');
-    rankElements.forEach(el => {
-        el.textContent = `${emoji} ${title}`;
-    });
-}
-
-/**
- * Обновить имя пользователя
- */
-function updateUsernameDisplay(name) {
-    const nameElements = document.querySelectorAll('.user-name');
-    nameElements.forEach(el => {
-        el.textContent = name;
-    });
-}
-
-/**
- * Форматирование числа (1000 -> 1,000)
- */
-function formatNumber(num) {
-    return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-}
-
-/**
- * Показать тост-уведомление
- */
+// ============== TOAST ==============
 function showToast(message, type = 'info') {
-    // Удаляем предыдущие тосты
-    const existingToasts = document.querySelectorAll('.toast');
-    existingToasts.forEach(t => t.remove());
+    const existing = document.querySelectorAll('.toast');
+    existing.forEach(t => t.remove());
     
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
     toast.textContent = message;
     document.body.appendChild(toast);
     
-    // Убираем через 3 секунды
     setTimeout(() => {
         toast.classList.add('hidden');
         setTimeout(() => toast.remove(), 300);
     }, 3000);
 }
 
-/**
- * Показать модальное окно с результатом игры
- */
+// ============== MODAL ==============
 function showResult(win, amount, multiplier = null) {
     const modal = document.getElementById('resultModal') || createResultModal();
+    const m = modal.querySelector('.modal');
     
-    const iconEl = modal.querySelector('.modal-icon');
-    const titleEl = modal.querySelector('.modal-title');
-    const amountEl = modal.querySelector('.modal-amount');
-    const multiplierEl = modal.querySelector('.modal-multiplier');
+    modal.classList.remove('hidden');
+    
+    const iconEl = m.querySelector('.modal-icon');
+    const titleEl = m.querySelector('.modal-title');
+    const amountEl = m.querySelector('.modal-amount');
     
     if (win) {
         iconEl.textContent = '🎉';
         titleEl.textContent = 'ПОБЕДА!';
         titleEl.className = 'modal-title win';
-        modal.className = 'modal win';
-        
-        if (multiplier) {
-            amountEl.textContent = `+${formatNumber(amount)} (×${multiplier})`;
-        } else {
-            amountEl.textContent = `+${formatNumber(amount)}`;
-        }
-        
-        // Обновляем баланс с анимацией
+        m.className = 'modal win';
+        amountEl.textContent = `+${formatNumber(amount)}${multiplier ? ` ×${multiplier}` : ''}`;
         currentBalance += amount;
-        updateBalanceDisplay(currentBalance);
     } else {
         iconEl.textContent = '💸';
         titleEl.textContent = 'ПРОИГРЫШ';
         titleEl.className = 'modal-title lose';
-        modal.className = 'modal lose';
+        m.className = 'modal lose';
         amountEl.textContent = `-${formatNumber(amount)}`;
     }
     
-    modal.classList.remove('hidden');
+    updateBalanceDisplay(currentBalance);
+    localStorage.setItem('demoBalance', currentBalance);
 }
 
-/**
- * Создать модальное окно результата
- */
+function closeResultModal() {
+    const modal = document.getElementById('resultModal');
+    if (modal) modal.classList.add('hidden');
+}
+
 function createResultModal() {
     const modal = document.createElement('div');
     modal.id = 'resultModal';
-    modal.className = 'modal-overlay';
+    modal.className = 'modal-overlay hidden';
     modal.innerHTML = `
         <div class="modal">
             <div class="modal-icon">🎉</div>
             <div class="modal-title">ПОБЕДА!</div>
             <div class="modal-amount">+0</div>
-            <div class="modal-multiplier hidden"></div>
             <button class="modal-btn" onclick="closeResultModal()">Продолжить</button>
         </div>
     `;
-    document.body.appendChild(modal);
-    
     modal.addEventListener('click', (e) => {
-        if (e.target === modal) {
-            closeResultModal();
-        }
+        if (e.target === modal) closeResultModal();
     });
-    
+    document.body.appendChild(modal);
     return modal;
 }
 
-/**
- * Закрыть модальное окно результата
- */
-function closeResultModal() {
-    const modal = document.getElementById('resultModal');
-    if (modal) {
-        modal.classList.add('hidden');
-    }
-}
-
-/**
- * Показать предложение бонуса нищего
- */
-function showPoorBonusOffer() {
-    if (!isPoorBonusAvailable) return;
-    
-    const modal = createResultModal();
-    modal.querySelector('.modal-icon').textContent = '🗑️';
-    modal.querySelector('.modal-title').textContent = 'БОНУС НИЩЕГО';
-    modal.querySelector('.modal-title').className = 'modal-title';
-    modal.className = 'modal';
-    modal.querySelector('.modal-amount').textContent = '+500 монет';
-    modal.querySelector('.modal-btn').textContent = 'ПОЛУЧИТЬ';
-    modal.querySelector('.modal-btn').onclick = async () => {
-        closeResultModal();
-        await claimPoorBonus();
-    };
-    modal.classList.remove('hidden');
-}
-
-/**
- * Заблокировать кнопку ежедневного бонуса
- */
-function disableDailyButton() {
-    const dailyBtn = document.querySelector('.action-btn.daily');
-    if (dailyBtn) {
-        dailyBtn.classList.add('claimed');
-        dailyBtn.innerHTML = '⏰ Получено';
-        dailyBtn.disabled = true;
-    }
-}
-
-/**
- * Проверить доступность ежедневного бонуса
- */
-async function checkDailyAvailability() {
-    if (!currentUser) return;
-    
-    try {
-        const user = await apiRequest(`/api/user/${currentUser.id}`);
-        
-        if (user.balance !== undefined) {
-            const dailyBtn = document.querySelector('.action-btn.daily');
-            if (dailyBtn && user.balance >= 0) {
-                // Кнопка доступна, пользователь сам проверит
-            }
-        }
-    } catch (error) {
-        console.error('Ошибка проверки ежедневного бонуса:', error);
-    }
-}
-
-// ============== LIVE ЛЕНТА ==============
-
-let tickerInterval = null;
-
-/**
- * Запустить live-ленту выигрышей
- */
-async function startLiveTicker() {
-    const ticker = document.querySelector('.ticker-track');
-    if (!ticker) return;
-    
-    try {
-        const result = await apiRequest('/api/live-wins?limit=20');
-        const wins = result.wins || [];
-        
-        if (wins.length === 0) {
-            ticker.innerHTML = '<div class="ticker-content"><span class="ticker-item">Пока нет выигрышей. Будь первым!</span></div>';
-            return;
-        }
-        
-        // Создаём дублирующийся контент для бесконечной прокрутки
-        const content = wins.map(win => {
-            const username = win.username || 'Anonymous';
-            const gameNames = {
-                'crash': 'Crash',
-                'mines': 'Mines',
-                'dice': 'Dice',
-                'coinflip': 'Coinflip',
-                'roulette': 'Roulette',
-                'plinko': 'Plinko',
-                'tower': 'Tower',
-                'slots': 'Slots'
-            };
-            const gameName = gameNames[win.game_type] || win.game_type;
-            
-            return `<span class="ticker-item">
-                <span class="win-user">${username}</span> выиграл 
-                <span class="win-amount">${formatNumber(win.payout)}</span> в 
-                <span class="game-type">${gameName}</span>!
-            </span>`;
-        }).join('');
-        
-        ticker.innerHTML = `
-            <div class="ticker-content">${content}</div>
-            <div class="ticker-content">${content}</div>
-        `;
-        
-        // Обновляем каждые 30 секунд
-        tickerInterval = setInterval(async () => {
-            try {
-                const newResult = await apiRequest('/api/live-wins?limit=20');
-                const newWins = newResult.wins || [];
-                
-                if (newWins.length > 0) {
-                    const newContent = newWins.map(win => {
-                        const username = win.username || 'Anonymous';
-                        const gameNames = {
-                            'crash': 'Crash',
-                            'mines': 'Mines',
-                            'dice': 'Dice',
-                            'coinflip': 'Coinflip',
-                            'roulette': 'Roulette',
-                            'plinko': 'Plinko',
-                            'tower': 'Tower',
-                            'slots': 'Slots'
-                        };
-                        const gameName = gameNames[win.game_type] || win.game_type;
-                        
-                        return `<span class="ticker-item">
-                            <span class="win-user">${username}</span> выиграл 
-                            <span class="win-amount">${formatNumber(win.payout)}</span> в 
-                            <span class="game-type">${gameName}</span>!
-                        </span>`;
-                    }).join('');
-                    
-                    ticker.innerHTML = `
-                        <div class="ticker-content">${newContent}</div>
-                        <div class="ticker-content">${newContent}</div>
-                    `;
-                }
-            } catch (error) {
-                console.error('Ошибка обновления ленты:', error);
-            }
-        }, 30000);
-        
-    } catch (error) {
-        console.error('Ошибка загрузки live-ленты:', error);
-        ticker.innerHTML = '<div class="ticker-content"><span class="ticker-item">Ошибка загрузки...</span></div>';
-    }
-}
-
-/**
- * Остановить live-ленту
- */
-function stopLiveTicker() {
-    if (tickerInterval) {
-        clearInterval(tickerInterval);
-        tickerInterval = null;
-    }
-}
-
-// ============== УПРАВЛЕНИЕ СТАВКОЙ ==============
-
-/**
- * Изменить ставку
- */
+// ============== BET CONTROLS ==============
 function changeBet(multiplier) {
     const input = document.getElementById('betInput');
     if (!input) return;
-    
-    let currentBet = parseInt(input.value.replace(/,/g, '')) || 0;
-    let newBet = Math.floor(currentBet * multiplier);
-    
-    // Ограничиваем
+    let current = parseInt(input.value.replace(/,/g, '')) || 0;
+    let newBet = Math.floor(current * multiplier);
     newBet = Math.max(10, Math.min(100000, newBet));
-    
     input.value = formatNumber(newBet);
 }
 
-/**
- * Установить максимальную ставку
- */
 function setMaxBet() {
     const input = document.getElementById('betInput');
-    if (!input || currentBalance <= 0) return;
-    
-    const maxBet = Math.min(currentBalance, 100000);
-    input.value = formatNumber(maxBet);
+    if (!input) return;
+    input.value = formatNumber(Math.min(currentBalance, 100000));
 }
 
-/**
- * Установить быструю ставку
- */
 function setQuickBet(percent) {
     const input = document.getElementById('betInput');
-    if (!input || currentBalance <= 0) return;
-    
+    if (!input) return;
     const bet = Math.floor(currentBalance * percent);
-    const limitedBet = Math.max(10, Math.min(bet, 100000));
-    input.value = formatNumber(limitedBet);
+    input.value = formatNumber(Math.max(10, Math.min(bet, 100000)));
 }
 
-/**
- * Получить текущую ставку
- */
 function getCurrentBet() {
     const input = document.getElementById('betInput');
-    if (!input) return 0;
-    
-    return parseInt(input.value.replace(/,/g, '')) || 0;
+    return parseInt(input?.value.replace(/,/g, '') || '1000');
 }
 
-// ============== ВАЛИДАЦИЯ ==============
-
-/**
- * Проверить, хватает ли баланса для ставки
- */
 function canAffordBet(bet) {
     return bet >= 10 && bet <= currentBalance && bet <= 100000;
 }
 
-/**
- * Показать ошибку ставки
- */
 function showBetError(message) {
     showToast(message, 'error');
-    
     const input = document.getElementById('betInput');
     if (input) {
-        input.style.borderColor = '#e74c3c';
-        setTimeout(() => {
-            input.style.borderColor = '';
-        }, 2000);
+        input.style.borderColor = 'var(--neon-red)';
+        setTimeout(() => input.style.borderColor = '', 2000);
     }
 }
 
-// ============== УТИЛИТЫ ==============
-
-/**
- * Копировать текст в буфер обмена
- */
+// ============== UTILITIES ==============
 async function copyToClipboard(text) {
     try {
         await navigator.clipboard.writeText(text);
-        showToast('Скопировано!', 'success');
-    } catch (error) {
-        // Fallback для старых браузеров
-        const textarea = document.createElement('textarea');
-        textarea.value = text;
-        document.body.appendChild(textarea);
-        textarea.select();
+    } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
         document.execCommand('copy');
-        document.body.removeChild(textarea);
-        showToast('Скопировано!', 'success');
+        document.body.removeChild(ta);
     }
 }
 
-/**
- * Генерировать реферальную ссылку
- */
-function getReferralLink() {
-    if (!currentUser) return '';
-    
-    const botUsername = Telegram.WebApp.initDataUnsafe.chat_type ? '' : 'YOUR_BOT_USERNAME';
-    return `https://t.me/${botUsername}?start=ref_${currentUser.id}`;
-}
-
-/**
- * Показать топ игроков в модальном окне
- */
 async function showTopPlayers() {
-    const players = await getTopPlayers();
+    const result = await apiRequest('/api/top');
+    const players = result.players || [];
     
     const modal = document.createElement('div');
     modal.className = 'modal-overlay';
@@ -582,83 +395,34 @@ async function showTopPlayers() {
         <div class="modal" style="max-width: 360px; max-height: 80vh; overflow-y: auto;">
             <div class="modal-icon">🏆</div>
             <div class="modal-title" style="color: var(--gold);">ТОП-10 ИГРОКОВ</div>
-            <div class="top-players-list" style="margin-top: 16px;">
-                ${players.map((player, i) => {
-                    const posClass = i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : '';
-                    const posSymbol = i === 0 ? '1' : i === 1 ? '2' : i === 2 ? '3' : `${i + 1}.`;
-                    
+            <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 20px;">
+                ${players.map(p => {
+                    const posClass = p.position === 1 ? 'gold' : p.position === 2 ? 'silver' : p.position === 3 ? 'bronze' : '';
+                    const posSymbol = p.position <= 3 ? ['🥇','🥈','🥉'][p.position-1] : `${p.position}.`;
                     return `
-                        <div class="top-player">
-                            <div class="player-position ${posClass}">${posSymbol}</div>
-                            <div class="player-info">
-                                <div class="player-name">${player.username || 'Anonymous'}</div>
-                                <div class="player-rank">${player.rank_emoji} ${player.rank_title}</div>
+                        <div style="display: flex; align-items: center; gap: 12px; padding: 12px; background: var(--bg-dark); border-radius: 12px;">
+                            <div style="width: 32px; height: 32px; background: ${p.position === 1 ? '#ffd700' : p.position === 2 ? '#c0c0c0' : p.position === 3 ? '#cd7f32' : 'var(--bg-card)'}; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; color: ${p.position <= 3 ? '#000' : 'var(--text-secondary)'};">${posSymbol}</div>
+                            <div style="flex: 1;">
+                                <div style="font-weight: 600;">${p.username}</div>
+                                <div style="font-size: 12px; color: var(--gold);">${p.rank_emoji} ${p.rank_title}</div>
                             </div>
-                            <div class="player-balance">${formatNumber(player.balance)}</div>
+                            <div style="font-weight: 700; color: var(--neon-green);">${formatNumber(p.balance)}</div>
                         </div>
                     `;
                 }).join('')}
             </div>
-            <button class="modal-btn" onclick="this.closest('.modal-overlay').remove()" style="margin-top: 16px;">Закрыть</button>
+            <button class="modal-btn" onclick="this.closest('.modal-overlay').remove()" style="margin-top: 20px;">Закрыть</button>
         </div>
     `;
     
     modal.addEventListener('click', (e) => {
-        if (e.target === modal) {
-            modal.remove();
-        }
+        if (e.target === modal) modal.remove();
     });
     
     document.body.appendChild(modal);
 }
 
-/**
- * Показать историю игр
- */
-async function showGameHistory(gameType) {
-    const history = await getGameHistory(gameType, 10);
-    
-    const historyNames = {
-        'crash': 'Crash',
-        'mines': 'Mines',
-        'dice': 'Dice',
-        'coinflip': 'Coinflip',
-        'roulette': 'Roulette',
-        'plinko': 'Plinko',
-        'tower': 'Tower',
-        'slots': 'Slots'
-    };
-    
-    const modal = document.createElement('div');
-    modal.className = 'modal-overlay';
-    modal.innerHTML = `
-        <div class="modal" style="max-width: 360px; max-height: 80vh; overflow-y: auto;">
-            <div class="modal-title" style="color: var(--gold);">История: ${historyNames[gameType] || gameType}</div>
-            <div class="history-list" style="margin-top: 16px;">
-                ${history.length === 0 ? '<div style="color: var(--text-secondary); text-align: center; padding: 20px;">Нет игр</div>' : ''}
-                ${history.map(game => `
-                    <div class="history-item ${game.result}">
-                        <span class="result ${game.result}">${game.result === 'win' ? 'WIN' : 'LOSE'}</span>
-                        <span class="amount">${formatNumber(game.payout)} монет</span>
-                    </div>
-                `).join('')}
-            </div>
-            <button class="modal-btn" onclick="this.closest('.modal-overlay').remove()" style="margin-top: 16px;">Закрыть</button>
-        </div>
-    `;
-    
-    modal.addEventListener('click', (e) => {
-        if (e.target === modal) {
-            modal.remove();
-        }
-    });
-    
-    document.body.appendChild(modal);
-}
-
-// ============== ЭКСПОРТ ДЛЯ ИГР ==============
-
-// Делаем функции глобальными для использования в HTML
+// ============== EXPORTS ==============
 window.apiRequest = apiRequest;
 window.loadUserData = loadUserData;
 window.claimDailyBonus = claimDailyBonus;
@@ -674,7 +438,5 @@ window.changeBet = changeBet;
 window.setMaxBet = setMaxBet;
 window.setQuickBet = setQuickBet;
 window.copyToClipboard = copyToClipboard;
-window.getReferralLink = getReferralLink;
 window.showTopPlayers = showTopPlayers;
-window.showGameHistory = showGameHistory;
 window.currentUser = currentUser;

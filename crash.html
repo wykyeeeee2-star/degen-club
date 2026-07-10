@@ -2,14 +2,15 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0a0a12">
     <title>Crash - Degen Club</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div class="container game-page">
-        <!-- Шапка -->
         <header class="game-header">
             <a href="index.html" class="back-btn">←</a>
             <h1 class="game-title">
@@ -18,7 +19,6 @@
             </h1>
         </header>
 
-        <!-- Ставка -->
         <div class="bet-section">
             <div class="bet-label">💰 Ставка</div>
             <div class="bet-input-wrapper">
@@ -29,7 +29,7 @@
                     <button class="bet-control-btn max" onclick="setMaxBet()">MAX</button>
                 </div>
             </div>
-            <div class="quick-bet-buttons">
+            <div class="quick-bet-row">
                 <button class="quick-bet-btn" onclick="setQuickBet(0.1)">10%</button>
                 <button class="quick-bet-btn" onclick="setQuickBet(0.25)">25%</button>
                 <button class="quick-bet-btn" onclick="setQuickBet(0.5)">50%</button>
@@ -37,31 +37,25 @@
             </div>
         </div>
 
-        <!-- Игровое поле -->
         <div class="game-field">
             <canvas id="crashCanvas" class="crash-canvas"></canvas>
             <div id="multiplierDisplay" class="multiplier-display">×1.00</div>
             <div id="gameMessage" class="game-message">Нажми "Старт" чтобы начать</div>
         </div>
 
-        <!-- Управление -->
         <div class="game-controls">
             <button id="startBtn" class="play-btn" onclick="startGame()">🚀 СТАРТ</button>
             <button id="cashoutBtn" class="play-btn green hidden" onclick="cashout()">💰 ЗАБРАТЬ ×<span id="potentialMultiplier">1.00</span></button>
         </div>
 
-        <!-- История -->
         <div class="history-section">
-            <div class="history-title">📊 Твои последние Crash игры</div>
+            <div class="history-title">📊 История</div>
             <div class="history-list" id="crashHistory">
-                <div class="loading">
-                    <div class="loading-spinner"></div>
-                </div>
+                <div class="loading"><div class="loading-spinner"></div></div>
             </div>
         </div>
     </div>
 
-    <!-- Модальное окно результата -->
     <div id="resultModal" class="modal-overlay hidden">
         <div class="modal">
             <div class="modal-icon">🎉</div>
@@ -73,98 +67,70 @@
 
     <script src="app.js"></script>
     <script>
-        // Состояние игры
-        let gameState = {
-            active: false,
-            gameId: null,
-            currentMultiplier: 1.00,
-            crashPoint: null,
-            animationId: null,
-            startTime: null,
-            bet: 0
-        };
-
-        // Canvas и контекст
+        let gameState = { active: false, multiplier: 1.00, bet: 0, crashPoint: 0 };
         const canvas = document.getElementById('crashCanvas');
         const ctx = canvas.getContext('2d');
+        let animationId = null;
 
-        // Инициализация canvas
         function initCanvas() {
             const rect = canvas.getBoundingClientRect();
             canvas.width = rect.width * 2;
             canvas.height = rect.height * 2;
             ctx.scale(2, 2);
-            clearCanvas();
         }
 
         function clearCanvas() {
-            ctx.fillStyle = '#111';
+            ctx.fillStyle = '#0a0a12';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
         }
 
-        // Рисование графика
         function drawGraph(multiplier) {
             clearCanvas();
+            const w = canvas.width / 2;
+            const h = canvas.height / 2;
             
-            const width = canvas.width / 2;
-            const height = canvas.height / 2;
-            
-            // Ось X (время)
-            ctx.strokeStyle = '#333';
+            // Grid
+            ctx.strokeStyle = 'rgba(255,255,255,0.05)';
             ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(0, height);
-            ctx.lineTo(width, height);
-            ctx.stroke();
+            for (let i = 0; i < w; i += 30) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i, h);
+                ctx.stroke();
+            }
             
-            // Ось Y (множитель)
-            ctx.beginPath();
-            ctx.moveTo(0, height);
-            ctx.lineTo(0, 0);
-            ctx.stroke();
-            
-            // Линия роста (симуляция)
+            // Line
             const elapsed = (Date.now() - gameState.startTime) / 1000;
-            const displayMultiplier = multiplier || gameState.currentMultiplier;
+            const maxX = w - 20;
             
-            // Рисуем кривую
-            ctx.strokeStyle = '#2ecc71';
+            ctx.strokeStyle = multiplier < gameState.crashPoint ? '#00ff88' : '#ff3366';
             ctx.lineWidth = 3;
-            ctx.shadowColor = '#2ecc71';
-            ctx.shadowBlur = 10;
+            ctx.shadowColor = multiplier < gameState.crashPoint ? '#00ff88' : '#ff3366';
+            ctx.shadowBlur = 15;
             
             ctx.beginPath();
-            const maxX = width;
-            const maxY = height - 20;
-            
-            // Симулированная кривая
-            for (let x = 0; x < maxX; x++) {
+            for (let x = 0; x < Math.min(elapsed * 40, maxX); x++) {
                 const t = x / maxX;
-                const simulatedMultiplier = 1 + t * 10; // Упрощённая модель
-                const y = maxY - (t * (displayMultiplier - 1) / (displayMultiplier)) * maxY;
+                const m = 1 + t * (multiplier - 1);
+                const y = h - (t * (multiplier - 1) / (multiplier + 2)) * h;
                 
-                if (x === 0) {
-                    ctx.moveTo(x, y);
-                } else {
-                    ctx.lineTo(x, Math.max(0, y));
-                }
+                if (x === 0) ctx.moveTo(x + 10, Math.max(10, y));
+                else ctx.lineTo(x + 10, Math.max(10, y));
             }
             ctx.stroke();
             
-            // Точка на графике
-            const lastX = Math.min(elapsed * 50, maxX);
-            const lastY = maxY - ((displayMultiplier - 1) / (displayMultiplier + 5)) * maxY;
+            // Point
+            const lastX = Math.min(elapsed * 40, maxX);
+            const lastY = h - ((Math.min(multiplier, gameState.crashPoint) - 1) / (Math.min(multiplier, gameState.crashPoint) + 2)) * h;
             
-            ctx.fillStyle = '#2ecc71';
+            ctx.fillStyle = multiplier < gameState.crashPoint ? '#00ff88' : '#ff3366';
             ctx.beginPath();
-            ctx.arc(lastX, Math.max(10, lastY), 6, 0, Math.PI * 2);
+            ctx.arc(lastX + 10, Math.max(15, lastY), 8, 0, Math.PI * 2);
             ctx.fill();
         }
 
-        // Старт игры
         async function startGame() {
             const bet = getCurrentBet();
-            
             if (!canAffordBet(bet)) {
                 showBetError('Недостаточно монет!');
                 return;
@@ -174,125 +140,80 @@
             btn.disabled = true;
             btn.textContent = 'Запуск...';
 
-            try {
-                const result = await apiRequest('/api/crash/start', {
-                    user_id: window.currentUser.id,
-                    bet: bet
-                }, 'POST');
+            // Generate crash point (demo)
+            gameState.crashPoint = 1 + Math.random() * 8;
+            if (Math.random() < 0.08) gameState.crashPoint = 1.0;
+            
+            gameState.active = true;
+            gameState.bet = bet;
+            gameState.multiplier = 1.00;
+            gameState.startTime = Date.now();
 
-                if (result.success) {
-                    gameState.active = true;
-                    gameState.gameId = result.game_id;
-                    gameState.bet = bet;
-                    gameState.currentMultiplier = 1.00;
-                    gameState.startTime = Date.now();
-                    gameState.crashPoint = null;
-
-                    btn.classList.add('hidden');
-                    document.getElementById('cashoutBtn').classList.remove('hidden');
-                    
-                    document.getElementById('gameMessage').textContent = 'Множитель растёт! Забери вовремя!';
-                    
-                    startMultiplierAnimation();
-                } else {
-                    showBetError(result.error || 'Ошибка');
-                    btn.disabled = false;
-                    btn.textContent = '🚀 СТАРТ';
-                }
-            } catch (error) {
-                showToast(error.message, 'error');
-                btn.disabled = false;
-                btn.textContent = '🚀 СТАРТ';
-            }
+            btn.classList.add('hidden');
+            document.getElementById('cashoutBtn').classList.remove('hidden');
+            document.getElementById('gameMessage').textContent = 'Множитель растёт! Забери вовремя!';
+            
+            startAnimation();
         }
 
-        // Анимация множителя
-        function startMultiplierAnimation() {
+        function startAnimation() {
             const display = document.getElementById('multiplierDisplay');
             const potentialDisplay = document.getElementById('potentialMultiplier');
             
             display.classList.remove('crashed');
-            display.style.color = '#2ecc71';
+            display.style.color = 'var(--neon-green)';
             
-            gameState.animationId = setInterval(() => {
+            animationId = setInterval(() => {
                 if (!gameState.active) return;
                 
-                // Симуляция роста множителя (в реальности сервер не отправляет обновления)
                 const elapsed = (Date.now() - gameState.startTime) / 1000;
-                gameState.currentMultiplier = Math.min(1 + elapsed * 0.5, 100);
+                gameState.multiplier = Math.min(1 + elapsed * 0.8, 100);
                 
-                display.textContent = `×${gameState.currentMultiplier.toFixed(2)}`;
-                potentialDisplay.textContent = (gameState.bet * gameState.currentMultiplier).toFixed(0);
+                display.textContent = `×${gameState.multiplier.toFixed(2)}`;
+                potentialDisplay.textContent = Math.floor(gameState.bet * gameState.multiplier).toLocaleString();
                 
-                drawGraph(gameState.currentMultiplier);
+                drawGraph(gameState.multiplier);
                 
-                // Проверяем краш
-                if (gameState.crashPoint && gameState.currentMultiplier >= gameState.crashPoint) {
-                    endGame(false);
+                if (gameState.multiplier >= gameState.crashPoint) {
+                    endGame();
                 }
-            }, 100);
+            }, 50);
         }
 
-        // Кэшаут
-        async function cashout() {
+        function cashout() {
             if (!gameState.active) return;
             
-            clearInterval(gameState.animationId);
+            clearInterval(animationId);
             
-            const currentMultiplier = gameState.currentMultiplier;
+            const payout = Math.floor(gameState.bet * gameState.multiplier);
+            const profit = payout - gameState.bet;
             
-            try {
-                const result = await apiRequest('/api/crash/cashout', {
-                    user_id: window.currentUser.id,
-                    game_id: gameState.gameId,
-                    current_multiplier: currentMultiplier
-                }, 'POST');
-
-                if (result.success) {
-                    if (result.crashed) {
-                        // Краш!
-                        endGame(false, result.crash_point);
-                    } else {
-                        // Успешный кэшаут
-                        const payout = result.payout;
-                        const profit = payout - gameState.bet;
-                        
-                        showResult(true, payout, currentMultiplier.toFixed(2));
-                        resetGame();
-                    }
-                }
-            } catch (error) {
-                showToast(error.message, 'error');
-                resetGame();
-            }
+            gameState.active = false;
+            
+            showResult(true, payout, gameState.multiplier.toFixed(2));
+            resetGame();
         }
 
-        // Завершение игры (краш)
-        function endGame(crashed, crashPoint = null) {
-            clearInterval(gameState.animationId);
+        function endGame() {
+            clearInterval(animationId);
             gameState.active = false;
             
             const display = document.getElementById('multiplierDisplay');
             display.classList.add('crashed');
-            display.textContent = `×${crashPoint?.toFixed(2) || '1.00'}`;
+            display.textContent = `×${gameState.crashPoint.toFixed(2)}`;
             
             document.getElementById('gameMessage').textContent = '💥 КРАШ!';
             
-            // Показываем проигрыш через небольшую задержку
             setTimeout(() => {
                 showResult(false, gameState.bet);
                 resetGame();
             }, 1000);
         }
 
-        // Сброс игры
         function resetGame() {
             gameState.active = false;
-            gameState.gameId = null;
-            gameState.currentMultiplier = 1.00;
-            gameState.crashPoint = null;
-            
-            clearInterval(gameState.animationId);
+            gameState.multiplier = 1.00;
+            clearInterval(animationId);
             
             document.getElementById('startBtn').classList.remove('hidden');
             document.getElementById('startBtn').disabled = false;
@@ -304,44 +225,9 @@
             document.getElementById('gameMessage').textContent = 'Нажми "Старт" чтобы начать';
             
             clearCanvas();
-            loadGameHistory();
         }
 
-        // Загрузка истории
-        async function loadGameHistory() {
-            const container = document.getElementById('crashHistory');
-            
-            try {
-                const history = await apiRequest(`/api/history/${window.currentUser.id}?limit=5`);
-                const crashGames = (history.history || []).filter(g => g.game_type === 'crash');
-                
-                if (crashGames.length === 0) {
-                    container.innerHTML = '<div class="history-item">Нет игр</div>';
-                    return;
-                }
-
-                container.innerHTML = crashGames.map(game => {
-                    const resultClass = game.result === 'win' ? 'win' : 'lose';
-                    const sign = game.result === 'win' ? '+' : '-';
-                    
-                    return `
-                        <div class="history-item ${resultClass}">
-                            <span class="result ${resultClass}">${game.result === 'win' ? 'WIN' : 'LOSE'}</span>
-                            <span class="amount">${sign}${formatNumber(game.payout)}</span>
-                        </div>
-                    `;
-                }).join('');
-            } catch (error) {
-                container.innerHTML = '<div class="history-item">Ошибка</div>';
-            }
-        }
-
-        // Инициализация
-        window.addEventListener('load', () => {
-            initCanvas();
-            loadGameHistory();
-        });
-
+        window.addEventListener('load', initCanvas);
         window.addEventListener('resize', initCanvas);
     </script>
 </body>

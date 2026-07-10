@@ -2,14 +2,15 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0a0a12">
     <title>Tower - Degen Club</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div class="container game-page">
-        <!-- Шапка -->
         <header class="game-header">
             <a href="index.html" class="back-btn">←</a>
             <h1 class="game-title">
@@ -18,7 +19,6 @@
             </h1>
         </header>
 
-        <!-- Ставка -->
         <div class="bet-section">
             <div class="bet-label">💰 Ставка</div>
             <div class="bet-input-wrapper">
@@ -29,7 +29,7 @@
                     <button class="bet-control-btn max" onclick="setMaxBet()">MAX</button>
                 </div>
             </div>
-            <div class="quick-bet-buttons">
+            <div class="quick-bet-row">
                 <button class="quick-bet-btn" onclick="setQuickBet(0.1)">10%</button>
                 <button class="quick-bet-btn" onclick="setQuickBet(0.25)">25%</button>
                 <button class="quick-bet-btn" onclick="setQuickBet(0.5)">50%</button>
@@ -37,42 +37,31 @@
             </div>
         </div>
 
-        <!-- Информация о башне -->
         <div class="game-field">
-            <div id="floorInfo" style="text-align: center; margin-bottom: 16px;">
-                <div style="color: var(--gold); font-size: 18px; font-weight: 600;">
-                    Этаж: <span id="currentFloor">0</span> / 8
+            <div style="display: flex; justify-content: center; gap: 16px; margin-bottom: 12px;">
+                <div style="text-align: center;">
+                    <div style="font-size: 12px; color: var(--text-secondary);">Этаж</div>
+                    <div id="floorDisplay" style="font-size: 28px; font-weight: 800; color: var(--gold);">0/8</div>
                 </div>
-                <div style="color: var(--green); font-size: 24px; font-weight: 700; margin-top: 8px;">
-                    Множитель: ×<span id="currentMultiplier">1.00</span>
+                <div style="text-align: center;">
+                    <div style="font-size: 12px; color: var(--text-secondary);">Множитель</div>
+                    <div id="multiplierDisplay" style="font-size: 28px; font-weight: 800; color: var(--neon-green);">×1.00</div>
                 </div>
-                <div id="potentialWin" style="color: var(--text-secondary); margin-top: 4px;">
-                    Потенциальный выигрыш: <span id="potentialAmount">0</span>
-                </div>
+            </div>
+            <div style="text-align: center; color: var(--text-secondary); font-size: 13px;">
+                Выигрыш: <span id="potentialAmount" style="color: var(--gold);">0</span>
             </div>
         </div>
 
-        <!-- Башня с этажами -->
-        <div id="towerContainer" class="game-field" style="padding: 16px;">
-            <!-- Этажи будут созданы через JS -->
+        <div class="game-field" style="padding: 16px;" id="towerContainer">
         </div>
 
-        <!-- Управление -->
         <div class="game-controls">
             <button id="startBtn" class="play-btn" onclick="startGame()">🗼 НАЧАТЬ</button>
             <button id="cashoutBtn" class="play-btn green hidden" onclick="cashout()">💎 ЗАБРАТЬ</button>
         </div>
-
-        <!-- История -->
-        <div class="history-section">
-            <div class="history-title">📊 Твои последние Tower игры</div>
-            <div class="history-list" id="towerHistory">
-                <div class="loading"><div class="loading-spinner"></div></div>
-            </div>
-        </div>
     </div>
 
-    <!-- Модальное окно результата -->
     <div id="resultModal" class="modal-overlay hidden">
         <div class="modal">
             <div class="modal-icon">🎉</div>
@@ -84,259 +73,129 @@
 
     <script src="app.js"></script>
     <script>
-        // Состояние игры
-        let gameState = {
-            active: false,
-            gameId: null,
-            bet: 0,
-            currentFloor: 0,
-            floorsCleared: 0,
-            multiplier: 1.0
-        };
+        let gameState = { active: false, bet: 0, floor: 0, multiplier: 1.0, traps: [] };
 
-        // Инициализация башни
         function initTower() {
             const container = document.getElementById('towerContainer');
             container.innerHTML = '';
-            
-            for (let floor = 8; floor >= 1; floor--) {
+            for (let f = 8; f >= 1; f--) {
                 const floorDiv = document.createElement('div');
                 floorDiv.className = 'tower-floor';
-                floorDiv.id = `floor-${floor}`;
+                floorDiv.id = `floor-${f}`;
                 
-                const floorNum = document.createElement('div');
-                floorNum.className = 'floor-number';
-                floorNum.textContent = floor;
-                floorNum.id = `floor-num-${floor}`;
+                const numDiv = document.createElement('div');
+                numDiv.className = 'floor-number';
+                numDiv.textContent = f;
+                numDiv.id = `floor-num-${f}`;
                 
                 const doorsDiv = document.createElement('div');
                 doorsDiv.className = 'floor-doors';
                 
-                for (let door = 0; door < 3; door++) {
-                    const doorBtn = document.createElement('div');
-                    doorBtn.className = 'floor-door disabled';
-                    doorBtn.textContent = '🚪';
-                    doorBtn.dataset.floor = floor;
-                    doorBtn.dataset.door = door;
-                    doorBtn.onclick = () => pickDoor(door);
-                    doorsDiv.appendChild(doorBtn);
+                for (let d = 0; d < 3; d++) {
+                    const door = document.createElement('div');
+                    door.className = 'floor-door disabled';
+                    door.textContent = '🚪';
+                    door.dataset.floor = f;
+                    door.dataset.door = d;
+                    doorsDiv.appendChild(door);
                 }
                 
-                floorDiv.appendChild(floorNum);
+                floorDiv.appendChild(numDiv);
                 floorDiv.appendChild(doorsDiv);
                 container.appendChild(floorDiv);
             }
         }
 
-        // Обновить отображение этажей
-        function updateTowerDisplay() {
-            // Обновляем номера этажей
-            for (let floor = 1; floor <= 8; floor++) {
-                const numEl = document.getElementById(`floor-num-${floor}`);
-                numEl.classList.remove('current', 'passed');
-                
-                if (floor < gameState.currentFloor + 1) {
-                    numEl.classList.add('passed');
-                } else if (floor === gameState.currentFloor + 1) {
-                    numEl.classList.add('current');
-                }
-            }
-            
-            // Обновляем двери
-            for (let floor = 1; floor <= 8; floor++) {
-                const doors = document.querySelectorAll(`[data-floor="${floor}"]`);
-                doors.forEach(door => {
-                    door.classList.remove('disabled', 'selected', 'trap', 'safe');
-                    
-                    if (floor < gameState.currentFloor + 1) {
-                        door.classList.add('disabled');
-                    } else if (floor === gameState.currentFloor + 1) {
-                        // Активная дверь
-                    } else {
-                        door.classList.add('disabled');
-                    }
-                });
-            }
-            
-            // Обновляем информацию
-            document.getElementById('currentFloor').textContent = gameState.currentFloor;
-            document.getElementById('currentMultiplier').textContent = gameState.multiplier.toFixed(2);
-            document.getElementById('potentialAmount').textContent = formatNumber(Math.floor(gameState.bet * gameState.multiplier));
-        }
-
-        // Старт игры
-        async function startGame() {
+        function startGame() {
             const bet = getCurrentBet();
-            
             if (!canAffordBet(bet)) {
                 showBetError('Недостаточно монет!');
                 return;
             }
 
-            const btn = document.getElementById('startBtn');
-            btn.disabled = true;
-            btn.textContent = 'Загрузка...';
+            gameState.active = true;
+            gameState.bet = bet;
+            gameState.floor = 0;
+            gameState.multiplier = 1.0;
+            gameState.traps = Array.from({length: 8}, () => Math.floor(Math.random() * 3));
 
-            try {
-                const result = await apiRequest('/api/tower/start', {
-                    user_id: window.currentUser.id,
-                    bet: bet
-                }, 'POST');
+            document.getElementById('startBtn').classList.add('hidden');
+            document.getElementById('cashoutBtn').classList.remove('hidden');
 
-                if (result.success) {
-                    gameState.active = true;
-                    gameState.gameId = result.game_id;
-                    gameState.bet = bet;
-                    gameState.currentFloor = 0;
-                    gameState.floorsCleared = 0;
-                    gameState.multiplier = 1.0;
-
-                    btn.classList.add('hidden');
-                    document.getElementById('cashoutBtn').classList.remove('hidden');
-
-                    initTower();
-                    updateTowerDisplay();
-                    loadGameHistory();
-                } else {
-                    showBetError(result.error || 'Ошибка');
-                    btn.disabled = false;
-                    btn.textContent = '🗼 НАЧАТЬ';
-                }
-            } catch (error) {
-                showToast(error.message, 'error');
-                btn.disabled = false;
-                btn.textContent = '🗼 НАЧАТЬ';
-            }
+            updateTowerDisplay();
         }
 
-        // Выбрать дверь
-        async function pickDoor(doorIndex) {
+        function updateTowerDisplay() {
+            document.getElementById('floorDisplay').textContent = `${gameState.floor}/8`;
+            document.getElementById('multiplierDisplay').textContent = `×${gameState.multiplier.toFixed(2)}`;
+            document.getElementById('potentialAmount').textContent = formatNumber(Math.floor(gameState.bet * gameState.multiplier));
+
+            for (let f = 1; f <= 8; f++) {
+                const numDiv = document.getElementById(`floor-num-${f}`);
+                numDiv.classList.remove('current', 'passed');
+                if (f < gameState.floor + 1) numDiv.classList.add('passed');
+                else if (f === gameState.floor + 1) numDiv.classList.add('current');
+            }
+
+            document.querySelectorAll('.floor-door').forEach(d => {
+                d.classList.add('disabled');
+                d.classList.remove('trap', 'safe');
+                d.textContent = '🚪';
+            });
+        }
+
+        function pickDoor(doorIndex) {
             if (!gameState.active) return;
+            if (gameState.floor >= 8) return;
 
-            try {
-                const result = await apiRequest('/api/tower/pick', {
-                    user_id: window.currentUser.id,
-                    game_id: gameState.gameId,
-                    door_index: doorIndex
-                }, 'POST');
+            const floor = gameState.floor;
+            const trap = gameState.traps[floor];
+            const door = document.querySelector(`[data-floor="${floor + 1}"][data-door="${doorIndex}"]`);
 
-                if (result.success) {
-                    if (result.safe) {
-                        // Безопасно!
-                        gameState.currentFloor = result.floor;
-                        gameState.floorsCleared = result.floors_cleared;
-                        gameState.multiplier = result.multiplier;
-                        
-                        // Отмечаем дверь как безопасную
-                        const door = document.querySelector(`[data-floor="${result.floor}"][data-door="${doorIndex}"]`);
-                        door.classList.add('safe');
-                        door.textContent = '✅';
-                        
-                        // Остальные двери на этом этаже закрываем
-                        const allDoors = document.querySelectorAll(`[data-floor="${result.floor}"]`);
-                        allDoors.forEach(d => {
-                            if (d !== door) d.classList.add('disabled');
-                        });
-                        
-                        updateTowerDisplay();
-                    } else {
-                        // Попали в ловушку!
-                        const door = document.querySelector(`[data-floor="${result.floor}"][data-door="${doorIndex}"]`);
-                        door.classList.add('trap');
-                        door.textContent = '💀';
-                        
-                        // Показываем правильную дверь
-                        const correctDoor = document.querySelector(`[data-floor="${result.floor}"][data-door="${result.trap_door}"]`);
-                        if (correctDoor !== door) {
-                            correctDoor.classList.add('safe');
-                            correctDoor.textContent = '✅';
-                        }
-                        
-                        // Блокируем все двери
-                        document.querySelectorAll('.floor-door').forEach(d => {
-                            d.classList.add('disabled');
-                        });
-                        
-                        showResult(false, gameState.bet);
-                        resetGame();
-                    }
-                }
-            } catch (error) {
-                showToast(error.message, 'error');
+            if (doorIndex === trap) {
+                // Trap!
+                door.classList.add('trap');
+                door.textContent = '💀';
+                showResult(false, gameState.bet);
+                resetGame();
+            } else {
+                // Safe
+                gameState.floor++;
+                gameState.multiplier = Math.round(Math.pow(1.4, gameState.floor) * 0.96 * 100) / 100;
+                
+                door.classList.add('safe');
+                door.textContent = '✅';
+                
+                // Show trap door
+                const trapDoor = document.querySelector(`[data-floor="${floor + 1}"][data-door="${trap}"]`);
+                trapDoor.classList.add('disabled');
+                
+                updateTowerDisplay();
             }
         }
 
-        // Кэшаут
-        async function cashout() {
+        function cashout() {
             if (!gameState.active) return;
-
-            try {
-                const result = await apiRequest('/api/tower/cashout', {
-                    user_id: window.currentUser.id,
-                    game_id: gameState.gameId
-                }, 'POST');
-
-                if (result.success) {
-                    showResult(true, result.payout, result.multiplier.toFixed(2));
-                    resetGame();
-                }
-            } catch (error) {
-                showToast(error.message, 'error');
-            }
+            const payout = Math.floor(gameState.bet * gameState.multiplier);
+            showResult(true, payout, gameState.multiplier.toFixed(2));
+            resetGame();
         }
 
-        // Сброс игры
         function resetGame() {
             gameState.active = false;
-            gameState.gameId = null;
-            gameState.currentFloor = 0;
-            gameState.floorsCleared = 0;
-            gameState.multiplier = 1.0;
-
             document.getElementById('startBtn').classList.remove('hidden');
-            document.getElementById('startBtn').disabled = false;
-            document.getElementById('startBtn').textContent = '🗼 НАЧАТЬ';
             document.getElementById('cashoutBtn').classList.add('hidden');
-
-            document.getElementById('currentFloor').textContent = '0';
-            document.getElementById('currentMultiplier').textContent = '1.00';
-            document.getElementById('potentialAmount').textContent = '0';
-        }
-
-        // Загрузка истории
-        async function loadGameHistory() {
-            const container = document.getElementById('towerHistory');
-            
-            try {
-                const history = await apiRequest(`/api/history/${window.currentUser.id}?limit=5`);
-                const towerGames = (history.history || []).filter(g => g.game_type === 'tower');
-                
-                if (towerGames.length === 0) {
-                    container.innerHTML = '<div class="history-item">Нет игр</div>';
-                    return;
-                }
-
-                container.innerHTML = towerGames.map(game => {
-                    const resultClass = game.result === 'win' ? 'win' : 'lose';
-                    const sign = game.result === 'win' ? '+' : '-';
-                    
-                    return `
-                        <div class="history-item ${resultClass}">
-                            <span class="result ${resultClass}">${game.result === 'win' ? 'WIN' : 'LOSE'}</span>
-                            <span class="amount">${sign}${formatNumber(game.payout)}</span>
-                        </div>
-                    `;
-                }).join('');
-            } catch (error) {
-                container.innerHTML = '<div class="history-item">Ошибка</div>';
-            }
-        }
-
-        // Инициализация
-        window.addEventListener('load', () => {
             initTower();
-            loadGameHistory();
+        }
+
+        // Override door click handler
+        document.addEventListener('click', (e) => {
+            if (e.target.classList.contains('floor-door') && !e.target.classList.contains('disabled')) {
+                pickDoor(parseInt(e.target.dataset.door));
+            }
         });
+
+        window.addEventListener('load', initTower);
     </script>
 </body>
 </html>
