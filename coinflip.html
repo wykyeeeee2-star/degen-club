@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Coinflip - Degen Club</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container game-page">
+        <!-- Шапка -->
+        <header class="game-header">
+            <a href="index.html" class="back-btn">←</a>
+            <h1 class="game-title">
+                <span class="game-title-icon">🪙</span>
+                COINFLIP
+            </h1>
+        </header>
+
+        <!-- Ставка -->
+        <div class="bet-section">
+            <div class="bet-label">💰 Ставка</div>
+            <div class="bet-input-wrapper">
+                <input type="text" id="betInput" class="bet-input" value="1,000">
+                <div class="bet-controls">
+                    <button class="bet-control-btn" onclick="changeBet(2)">×2</button>
+                    <button class="bet-control-btn" onclick="changeBet(0.5)">½</button>
+                    <button class="bet-control-btn max" onclick="setMaxBet()">MAX</button>
+                </div>
+            </div>
+            <div class="quick-bet-buttons">
+                <button class="quick-bet-btn" onclick="setQuickBet(0.1)">10%</button>
+                <button class="quick-bet-btn" onclick="setQuickBet(0.25)">25%</button>
+                <button class="quick-bet-btn" onclick="setQuickBet(0.5)">50%</button>
+                <button class="quick-bet-btn" onclick="setQuickBet(1)">ALL</button>
+            </div>
+            <div style="text-align: center; margin-top: 12px; color: var(--green);">
+                Множитель: ×1.98 (2% house edge)
+            </div>
+        </div>
+
+        <!-- Выбор орла/решки -->
+        <div class="choice-grid">
+            <div class="choice-card" id="headsCard" onclick="selectCoin('heads')">
+                <div class="choice-icon">🪙</div>
+                <div class="choice-label">ОРЕЛ</div>
+                <div class="choice-odds">×1.98</div>
+            </div>
+            <div class="choice-card" id="tailsCard" onclick="selectCoin('tails')">
+                <div class="choice-icon">🔄</div>
+                <div class="choice-label">РЕШКА</div>
+                <div class="choice-odds">×1.98</div>
+            </div>
+        </div>
+
+        <!-- Игровое поле -->
+        <div class="game-field">
+            <div class="coin-container">
+                <div id="coin" class="coin heads"></div>
+            </div>
+            <div id="resultText" class="game-message" style="margin-top: 16px;">
+                Выбери сторону и брось монету!
+            </div>
+        </div>
+
+        <!-- Управление -->
+        <button id="flipBtn" class="play-btn" onclick="flipCoin()">🪙 БРОСИТЬ МОНЕТУ</button>
+
+        <!-- История -->
+        <div class="history-section">
+            <div class="history-title">📊 Твои последние Coinflip игры</div>
+            <div class="history-list" id="coinflipHistory">
+                <div class="loading"><div class="loading-spinner"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно результата -->
+    <div id="resultModal" class="modal-overlay hidden">
+        <div class="modal">
+            <div class="modal-icon">🎉</div>
+            <div class="modal-title">ПОБЕДА!</div>
+            <div class="modal-amount">+0</div>
+            <button class="modal-btn" onclick="closeResultModal()">Продолжить</button>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        // Состояние
+        let selectedCoin = null;
+        let isFlipping = false;
+
+        // Выбор монеты
+        function selectCoin(choice) {
+            selectedCoin = choice;
+            
+            document.getElementById('headsCard').classList.toggle('selected', choice === 'heads');
+            document.getElementById('tailsCard').classList.toggle('selected', choice === 'tails');
+            
+            const coin = document.getElementById('coin');
+            coin.className = `coin ${choice}`;
+        }
+
+        // Бросок монеты
+        async function flipCoin() {
+            if (isFlipping) return;
+            
+            if (!selectedCoin) {
+                showToast('Выберите Орел или Решка!', 'error');
+                return;
+            }
+
+            const bet = getCurrentBet();
+            if (!canAffordBet(bet)) {
+                showBetError('Недостаточно монет!');
+                return;
+            }
+
+            const btn = document.getElementById('flipBtn');
+            btn.disabled = true;
+            isFlipping = true;
+
+            const coin = document.getElementById('coin');
+            const resultText = document.getElementById('resultText');
+            
+            // Анимация
+            coin.classList.add('flipping');
+            resultText.textContent = 'Монета подбрасывается...';
+
+            // Ждём и отправляем запрос
+            setTimeout(async () => {
+                try {
+                    const result = await apiRequest('/api/coinflip/play', {
+                        user_id: window.currentUser.id,
+                        bet: bet,
+                        choice: selectedCoin
+                    }, 'POST');
+
+                    // Останавливаем анимацию
+                    coin.classList.remove('flipping');
+                    coin.className = `coin ${result.result}`;
+                    
+                    if (result.won) {
+                        resultText.textContent = `🎉 ${result.result === 'heads' ? 'ОРЕЛ' : 'РЕШКА'}! Ты выиграл!`;
+                        showResult(true, result.payout, result.multiplier.toFixed(2));
+                    } else {
+                        resultText.textContent = `💸 ${result.result === 'heads' ? 'ОРЕЛ' : 'РЕШКА'}! Ты проиграл!`;
+                        showResult(false, bet);
+                    }
+
+                    loadGameHistory();
+                } catch (error) {
+                    coin.classList.remove('flipping');
+                    showToast(error.message, 'error');
+                }
+
+                btn.disabled = false;
+                isFlipping = false;
+            }, 2000);
+        }
+
+        // Загрузка истории
+        async function loadGameHistory() {
+            const container = document.getElementById('coinflipHistory');
+            
+            try {
+                const history = await apiRequest(`/api/history/${window.currentUser.id}?limit=5`);
+                const coinflipGames = (history.history || []).filter(g => g.game_type === 'coinflip');
+                
+                if (coinflipGames.length === 0) {
+                    container.innerHTML = '<div class="history-item">Нет игр</div>';
+                    return;
+                }
+
+                container.innerHTML = coinflipGames.map(game => {
+                    const resultClass = game.result === 'win' ? 'win' : 'lose';
+                    const sign = game.result === 'win' ? '+' : '-';
+                    
+                    return `
+                        <div class="history-item ${resultClass}">
+                            <span class="result ${resultClass}">${game.result === 'win' ? 'WIN' : 'LOSE'}</span>
+                            <span class="amount">${sign}${formatNumber(game.payout)}</span>
+                        </div>
+                    `;
+                }).join('');
+            } catch (error) {
+                container.innerHTML = '<div class="history-item">Ошибка</div>';
+            }
+        }
+
+        // Инициализация
+        window.addEventListener('load', loadGameHistory);
+    </script>
+</body>
+</html>

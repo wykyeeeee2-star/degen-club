@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Mines - Degen Club</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container game-page">
+        <!-- Шапка -->
+        <header class="game-header">
+            <a href="index.html" class="back-btn">←</a>
+            <h1 class="game-title">
+                <span class="game-title-icon">💣</span>
+                MINES
+            </h1>
+        </header>
+
+        <!-- Ставка -->
+        <div class="bet-section">
+            <div class="bet-label">💰 Ставка</div>
+            <div class="bet-input-wrapper">
+                <input type="text" id="betInput" class="bet-input" value="1,000">
+                <div class="bet-controls">
+                    <button class="bet-control-btn" onclick="changeBet(2)">×2</button>
+                    <button class="bet-control-btn" onclick="changeBet(0.5)">½</button>
+                    <button class="bet-control-btn max" onclick="setMaxBet()">MAX</button>
+                </div>
+            </div>
+
+            <!-- Выбор количества мин -->
+            <div class="mines-slider">
+                <div class="slider-label">
+                    <span>💣 Количество мин</span>
+                    <span id="minesCount">3</span>
+                </div>
+                <input type="range" id="minesSlider" min="1" max="24" value="3" oninput="updateMinesCount()">
+            </div>
+
+            <div class="quick-bet-buttons">
+                <button class="quick-bet-btn" onclick="setQuickBet(0.1)">10%</button>
+                <button class="quick-bet-btn" onclick="setQuickBet(0.25)">25%</button>
+                <button class="quick-bet-btn" onclick="setQuickBet(0.5)">50%</button>
+                <button class="quick-bet-btn" onclick="setQuickBet(1)">ALL</button>
+            </div>
+        </div>
+
+        <!-- Множитель -->
+        <div class="game-field">
+            <div id="multiplierDisplay" class="multiplier-display" style="font-size: 48px;">×1.00</div>
+            <div id="potentialWin" style="color: var(--green); font-size: 18px; margin-top: 8px;">
+                Потенциальный выигрыш: <span id="potentialAmount">0</span>
+            </div>
+        </div>
+
+        <!-- Игровое поле -->
+        <div class="game-field" style="padding: 16px;">
+            <div id="minesGrid" class="mines-grid">
+                <!-- Клетки будут созданы через JS -->
+            </div>
+        </div>
+
+        <!-- Управление -->
+        <div class="game-controls">
+            <button id="startBtn" class="play-btn" onclick="startGame()">💣 СТАРТ</button>
+            <button id="cashoutBtn" class="play-btn green hidden" onclick="cashout()">💎 ЗАБРАТЬ</button>
+        </div>
+
+        <!-- История -->
+        <div class="history-section">
+            <div class="history-title">📊 Твои последние Mines игры</div>
+            <div class="history-list" id="minesHistory">
+                <div class="loading"><div class="loading-spinner"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно результата -->
+    <div id="resultModal" class="modal-overlay hidden">
+        <div class="modal">
+            <div class="modal-icon">🎉</div>
+            <div class="modal-title">ПОБЕДА!</div>
+            <div class="modal-amount">+0</div>
+            <button class="modal-btn" onclick="closeResultModal()">Продолжить</button>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        // Состояние игры
+        let gameState = {
+            active: false,
+            gameId: null,
+            bet: 0,
+            minesCount: 3,
+            revealed: [],
+            multiplier: 1.0
+        };
+
+        // Инициализация поля
+        function initGrid() {
+            const grid = document.getElementById('minesGrid');
+            grid.innerHTML = '';
+
+            for (let i = 0; i < 25; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'mine-cell';
+                cell.dataset.index = i;
+                cell.textContent = '?';
+                cell.onclick = () => revealCell(i);
+                grid.appendChild(cell);
+            }
+        }
+
+        // Обновление количества мин
+        function updateMinesCount() {
+            const slider = document.getElementById('minesSlider');
+            const countDisplay = document.getElementById('minesCount');
+            countDisplay.textContent = slider.value;
+            gameState.minesCount = parseInt(slider.value);
+        }
+
+        // Старт игры
+        async function startGame() {
+            const bet = getCurrentBet();
+            
+            if (!canAffordBet(bet)) {
+                showBetError('Недостаточно монет!');
+                return;
+            }
+
+            const btn = document.getElementById('startBtn');
+            btn.disabled = true;
+            btn.textContent = 'Загрузка...';
+
+            try {
+                const result = await apiRequest('/api/mines/start', {
+                    user_id: window.currentUser.id,
+                    bet: bet,
+                    mines_count: gameState.minesCount
+                }, 'POST');
+
+                if (result.success) {
+                    gameState.active = true;
+                    gameState.gameId = result.game_id;
+                    gameState.bet = bet;
+                    gameState.revealed = [];
+                    gameState.multiplier = 1.0;
+
+                    btn.classList.add('hidden');
+                    document.getElementById('cashoutBtn').classList.remove('hidden');
+
+                    initGrid();
+                    updateMultiplierDisplay();
+                    
+                    loadGameHistory();
+                } else {
+                    showBetError(result.error || 'Ошибка');
+                    btn.disabled = false;
+                    btn.textContent = '💣 СТАРТ';
+                }
+            } catch (error) {
+                showToast(error.message, 'error');
+                btn.disabled = false;
+                btn.textContent = '💣 СТАРТ';
+            }
+        }
+
+        // Открыть клетку
+        async function revealCell(index) {
+            if (!gameState.active) return;
+            if (gameState.revealed.includes(index)) return;
+
+            const cell = document.querySelector(`.mine-cell[data-index="${index}"]`);
+            cell.classList.add('revealed');
+
+            try {
+                const result = await apiRequest('/api/mines/reveal', {
+                    user_id: window.currentUser.id,
+                    game_id: gameState.gameId,
+                    cell_index: index
+                }, 'POST');
+
+                if (result.success) {
+                    if (result.mine) {
+                        // Попали на мину!
+                        cell.classList.add('mine');
+                        cell.textContent = '💣';
+                        
+                        // Показываем все мины
+                        result.mine_positions.forEach(mineIndex => {
+                            if (mineIndex !== index) {
+                                const mineCell = document.querySelector(`.mine-cell[data-index="${mineIndex}"]`);
+                                mineCell.classList.add('mine', 'revealed');
+                                mineCell.textContent = '💣';
+                            }
+                        });
+
+                        // Показываем все безопасные клетки
+                        for (let i = 0; i < 25; i++) {
+                            if (!result.mine_positions.includes(i) && !gameState.revealed.includes(i)) {
+                                const safeCell = document.querySelector(`.mine-cell[data-index="${i}"]`);
+                                safeCell.classList.add('revealed');
+                                safeCell.textContent = '💎';
+                            }
+                        }
+
+                        showResult(false, gameState.bet);
+                        resetGame();
+                    } else {
+                        // Безопасно!
+                        gameState.revealed.push(index);
+                        gameState.multiplier = result.multiplier;
+                        
+                        cell.textContent = '💎';
+                        cell.classList.add('revealed');
+                        
+                        updateMultiplierDisplay();
+                    }
+                }
+            } catch (error) {
+                cell.classList.remove('revealed');
+                showToast(error.message, 'error');
+            }
+        }
+
+        // Обновить отображение множителя
+        function updateMultiplierDisplay() {
+            const display = document.getElementById('multiplierDisplay');
+            const potentialAmount = document.getElementById('potentialAmount');
+            
+            display.textContent = `×${gameState.multiplier.toFixed(2)}`;
+            potentialAmount.textContent = formatNumber(Math.floor(gameState.bet * gameState.multiplier));
+        }
+
+        // Кэшаут
+        async function cashout() {
+            if (!gameState.active) return;
+
+            try {
+                const result = await apiRequest('/api/mines/cashout', {
+                    user_id: window.currentUser.id,
+                    game_id: gameState.gameId
+                }, 'POST');
+
+                if (result.success) {
+                    showResult(true, result.payout, result.multiplier.toFixed(2));
+                    resetGame();
+                }
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+
+        // Сброс игры
+        function resetGame() {
+            gameState.active = false;
+            gameState.gameId = null;
+            gameState.revealed = [];
+
+            document.getElementById('startBtn').classList.remove('hidden');
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('startBtn').textContent = '💣 СТАРТ';
+            document.getElementById('cashoutBtn').classList.add('hidden');
+
+            document.getElementById('multiplierDisplay').textContent = '×1.00';
+            document.getElementById('potentialAmount').textContent = '0';
+
+            initGrid();
+        }
+
+        // Загрузка истории
+        async function loadGameHistory() {
+            const container = document.getElementById('minesHistory');
+            
+            try {
+                const history = await apiRequest(`/api/history/${window.currentUser.id}?limit=5`);
+                const minesGames = (history.history || []).filter(g => g.game_type === 'mines');
+                
+                if (minesGames.length === 0) {
+                    container.innerHTML = '<div class="history-item">Нет игр</div>';
+                    return;
+                }
+
+                container.innerHTML = minesGames.map(game => {
+                    const resultClass = game.result === 'win' ? 'win' : 'lose';
+                    const sign = game.result === 'win' ? '+' : '-';
+                    
+                    return `
+                        <div class="history-item ${resultClass}">
+                            <span class="result ${resultClass}">${game.result === 'win' ? 'WIN' : 'LOSE'}</span>
+                            <span class="amount">${sign}${formatNumber(game.payout)}</span>
+                        </div>
+                    `;
+                }).join('');
+            } catch (error) {
+                container.innerHTML = '<div class="history-item">Ошибка</div>';
+            }
+        }
+
+        // Инициализация
+        window.addEventListener('load', () => {
+            initGrid();
+            updateMinesCount();
+            loadGameHistory();
+        });
+    </script>
+</body>
+</html>

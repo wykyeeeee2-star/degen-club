@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Dice - Degen Club</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container game-page">
+        <!-- Шапка -->
+        <header class="game-header">
+            <a href="index.html" class="back-btn">←</a>
+            <h1 class="game-title">
+                <span class="game-title-icon">🎲</span>
+                DICE
+            </h1>
+        </header>
+
+        <!-- Ставка -->
+        <div class="bet-section">
+            <div class="bet-label">💰 Ставка</div>
+            <div class="bet-input-wrapper">
+                <input type="text" id="betInput" class="bet-input" value="1,000">
+                <div class="bet-controls">
+                    <button class="bet-control-btn" onclick="changeBet(2)">×2</button>
+                    <button class="bet-control-btn" onclick="changeBet(0.5)">½</button>
+                    <button class="bet-control-btn max" onclick="setMaxBet()">MAX</button>
+                </div>
+            </div>
+            <div class="quick-bet-buttons">
+                <button class="quick-bet-btn" onclick="setQuickBet(0.1)">10%</button>
+                <button class="quick-bet-btn" onclick="setQuickBet(0.25)">25%</button>
+                <button class="quick-bet-btn" onclick="setQuickBet(0.5)">50%</button>
+                <button class="quick-bet-btn" onclick="setQuickBet(1)">ALL</button>
+            </div>
+        </div>
+
+        <!-- Выбор порога -->
+        <div class="bet-section">
+            <div class="slider-label" style="margin-bottom: 16px;">
+                <span>🎯 Тarget Number</span>
+                <span id="targetValue" style="color: var(--gold); font-weight: 700;">50</span>
+            </div>
+            <input type="range" id="targetSlider" min="5" max="95" value="50" oninput="updateTarget()">
+            <div style="display: flex; justify-content: space-between; color: var(--text-muted); font-size: 12px; margin-top: 4px;">
+                <span>1</span>
+                <span>100</span>
+            </div>
+            
+            <!-- Множитель -->
+            <div id="oddsDisplay" style="text-align: center; margin-top: 16px; color: var(--green); font-size: 18px;">
+                Множитель: ×<span id="multiplierValue">1.96</span>
+            </div>
+        </div>
+
+        <!-- Выбор Больше/Меньше -->
+        <div class="choice-grid">
+            <div class="choice-card" id="underCard" onclick="selectChoice('under')">
+                <div class="choice-icon">📉</div>
+                <div class="choice-label">МЕНЬШЕ</div>
+                <div class="choice-odds"><span id="underChance">50%</span> шанс</div>
+            </div>
+            <div class="choice-card" id="overCard" onclick="selectChoice('over')">
+                <div class="choice-icon">📈</div>
+                <div class="choice-label">БОЛЬШЕ</div>
+                <div class="choice-odds"><span id="overChance">50%</span> шанс</div>
+            </div>
+        </div>
+
+        <!-- Игровое поле -->
+        <div class="game-field">
+            <div class="dice-container">
+                <div id="diceDisplay" class="dice-display">?</div>
+                <div id="resultDisplay" class="dice-result" style="display: none;"></div>
+            </div>
+        </div>
+
+        <!-- Управление -->
+        <button id="playBtn" class="play-btn" onclick="playGame()">🎲 БРОСИТЬ КУБИК</button>
+
+        <!-- История -->
+        <div class="history-section">
+            <div class="history-title">📊 Твои последние Dice игры</div>
+            <div class="history-list" id="diceHistory">
+                <div class="loading"><div class="loading-spinner"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно результата -->
+    <div id="resultModal" class="modal-overlay hidden">
+        <div class="modal">
+            <div class="modal-icon">🎉</div>
+            <div class="modal-title">ПОБЕДА!</div>
+            <div class="modal-amount">+0</div>
+            <button class="modal-btn" onclick="closeResultModal()">Продолжить</button>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        // Состояние
+        let selectedChoice = null;
+        let currentTarget = 50;
+        let gameInProgress = false;
+
+        // Обновление порога
+        function updateTarget() {
+            const slider = document.getElementById('targetSlider');
+            const display = document.getElementById('targetValue');
+            
+            currentTarget = parseInt(slider.value);
+            display.textContent = currentTarget;
+            
+            updateChances();
+            updateCardSelection();
+        }
+
+        // Обновление шансов
+        function updateChances() {
+            const underChance = currentTarget / 100 * 100;
+            const overChance = (100 - currentTarget) / 100 * 100;
+            
+            document.getElementById('underChance').textContent = `${Math.round(underChance)}%`;
+            document.getElementById('overChance').textContent = `${Math.round(overChance)}%`;
+            
+            // Расчёт множителя (с учётом house edge 4%)
+            const houseEdge = 0.04;
+            
+            const underMultiplier = Math.round((100 / underChance) * (1 - houseEdge) * 100) / 100;
+            const overMultiplier = Math.round((100 / overChance) * (1 - houseEdge) * 100) / 100;
+            
+            document.getElementById('multiplierValue').textContent = selectedChoice === 'under' ? 
+                underMultiplier.toFixed(2) : overMultiplier.toFixed(2);
+        }
+
+        // Выбор Больше/Меньше
+        function selectChoice(choice) {
+            selectedChoice = choice;
+            updateCardSelection();
+            updateChances();
+        }
+
+        // Обновление визуала выбора
+        function updateCardSelection() {
+            const underCard = document.getElementById('underCard');
+            const overCard = document.getElementById('overCard');
+            
+            underCard.classList.toggle('selected', selectedChoice === 'under');
+            overCard.classList.toggle('selected', selectedChoice === 'over');
+        }
+
+        // Играть
+        async function playGame() {
+            if (gameInProgress) return;
+            
+            if (!selectedChoice) {
+                showToast('Выберите Больше или Меньше!', 'error');
+                return;
+            }
+
+            const bet = getCurrentBet();
+            if (!canAffordBet(bet)) {
+                showBetError('Недостаточно монет!');
+                return;
+            }
+
+            const btn = document.getElementById('playBtn');
+            btn.disabled = true;
+            gameInProgress = true;
+
+            const diceDisplay = document.getElementById('diceDisplay');
+            const resultDisplay = document.getElementById('resultDisplay');
+            
+            // Анимация броска
+            diceDisplay.classList.add('rolling');
+            resultDisplay.style.display = 'none';
+
+            // Быстрая смена чисел
+            let rollCount = 0;
+            const rollInterval = setInterval(() => {
+                diceDisplay.textContent = Math.floor(Math.random() * 100) + 1;
+                rollCount++;
+                
+                if (rollCount >= 15) {
+                    clearInterval(rollInterval);
+                }
+            }, 80);
+
+            // Ждём и отправляем запрос
+            setTimeout(async () => {
+                try {
+                    const result = await apiRequest('/api/dice/play', {
+                        user_id: window.currentUser.id,
+                        bet: bet,
+                        target: currentTarget,
+                        over_under: selectedChoice
+                    }, 'POST');
+
+                    diceDisplay.classList.remove('rolling');
+                    diceDisplay.textContent = result.roll;
+                    
+                    resultDisplay.style.display = 'block';
+                    
+                    if (result.won) {
+                        resultDisplay.className = 'dice-result win';
+                        resultDisplay.textContent = `🎉 WIN ×${result.multiplier.toFixed(2)}`;
+                        showResult(true, result.payout, result.multiplier.toFixed(2));
+                    } else {
+                        resultDisplay.className = 'dice-result lose';
+                        resultDisplay.textContent = '💸 LOSE';
+                        showResult(false, bet);
+                    }
+
+                    loadGameHistory();
+                } catch (error) {
+                    diceDisplay.classList.remove('rolling');
+                    diceDisplay.textContent = '?';
+                    showToast(error.message, 'error');
+                }
+
+                btn.disabled = false;
+                gameInProgress = false;
+            }, 1500);
+        }
+
+        // Загрузка истории
+        async function loadGameHistory() {
+            const container = document.getElementById('diceHistory');
+            
+            try {
+                const history = await apiRequest(`/api/history/${window.currentUser.id}?limit=5`);
+                const diceGames = (history.history || []).filter(g => g.game_type === 'dice');
+                
+                if (diceGames.length === 0) {
+                    container.innerHTML = '<div class="history-item">Нет игр</div>';
+                    return;
+                }
+
+                container.innerHTML = diceGames.map(game => {
+                    const resultClass = game.result === 'win' ? 'win' : 'lose';
+                    const sign = game.result === 'win' ? '+' : '-';
+                    
+                    return `
+                        <div class="history-item ${resultClass}">
+                            <span class="result ${resultClass}">${game.result === 'win' ? 'WIN' : 'LOSE'}</span>
+                            <span class="amount">${sign}${formatNumber(game.payout)}</span>
+                        </div>
+                    `;
+                }).join('');
+            } catch (error) {
+                container.innerHTML = '<div class="history-item">Ошибка</div>';
+            }
+        }
+
+        // Инициализация
+        window.addEventListener('load', () => {
+            updateTarget();
+            loadGameHistory();
+        });
+    </script>
+</body>
+</html>

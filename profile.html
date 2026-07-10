@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Профиль - Degen Club</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container game-page">
+        <!-- Шапка -->
+        <header class="game-header">
+            <a href="index.html" class="back-btn">←</a>
+            <h1 class="game-title">
+                <span class="game-title-icon">👤</span>
+                ПРОФИЛЬ
+            </h1>
+        </header>
+
+        <!-- Информация о пользователе -->
+        <div class="header" style="margin-bottom: 16px;">
+            <div style="text-align: center; margin-bottom: 20px;">
+                <div class="user-avatar" style="width: 80px; height: 80px; font-size: 40px; margin: 0 auto 12px;">👤</div>
+                <div id="username" style="font-size: 24px; font-weight: 700; color: var(--text-primary);">Загрузка...</div>
+                <div id="rank" style="font-size: 18px; color: var(--gold); margin-top: 4px;">🎮 Игрок</div>
+            </div>
+            
+            <div class="balance-display" style="max-width: 200px; margin: 0 auto;">
+                <div class="balance-label">Баланс</div>
+                <div id="balance" class="balance-amount" style="font-size: 32px;">0</div>
+            </div>
+        </div>
+
+        <!-- Статистика -->
+        <div class="history-section" style="margin-bottom: 16px;">
+            <div class="history-title">📊 Статистика</div>
+            
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 12px;">
+                <div style="background: var(--bg-secondary); padding: 16px; border-radius: var(--border-radius-sm); text-align: center;">
+                    <div style="color: var(--text-secondary); font-size: 12px; margin-bottom: 4px;">Игр сыграно</div>
+                    <div id="gamesPlayed" style="font-size: 24px; font-weight: 700; color: var(--text-primary);">0</div>
+                </div>
+                <div style="background: var(--bg-secondary); padding: 16px; border-radius: var(--border-radius-sm); text-align: center;">
+                    <div style="color: var(--text-secondary); font-size: 12px; margin-bottom: 4px;">Рефералов</div>
+                    <div id="referrals" style="font-size: 24px; font-weight: 700; color: var(--text-primary);">0</div>
+                </div>
+                <div style="background: var(--bg-secondary); padding: 16px; border-radius: var(--border-radius-sm); text-align: center;">
+                    <div style="color: var(--text-secondary); font-size: 12px; margin-bottom: 4px;">Выиграно</div>
+                    <div id="totalWon" style="font-size: 24px; font-weight: 700; color: var(--green);">0</div>
+                </div>
+                <div style="background: var(--bg-secondary); padding: 16px; border-radius: var(--border-radius-sm); text-align: center;">
+                    <div style="color: var(--text-secondary); font-size: 12px; margin-bottom: 4px;">Проиграно</div>
+                    <div id="totalLost" style="font-size: 24px; font-weight: 700; color: var(--red);">0</div>
+                </div>
+            </div>
+            
+            <div style="background: var(--bg-secondary); padding: 16px; border-radius: var(--border-radius-sm); text-align: center; margin-top: 12px;">
+                <div style="color: var(--text-secondary); font-size: 12px; margin-bottom: 4px;">Винрейт</div>
+                <div id="winrate" style="font-size: 24px; font-weight: 700; color: var(--gold);">0%</div>
+            </div>
+        </div>
+
+        <!-- Реферальная ссылка -->
+        <div class="history-section" style="margin-bottom: 16px;">
+            <div class="history-title">👥 Реферальная программа</div>
+            <div style="margin-top: 12px; text-align: center;">
+                <p style="color: var(--text-secondary); font-size: 14px; margin-bottom: 12px;">
+                    Приглашай друзей и получайте по <span style="color: var(--gold); font-weight: 600;">2,000</span> монет оба!
+                </p>
+                <button class="action-btn" onclick="copyReferralLink()" style="width: 100%;">
+                    📋 Скопировать реферальную ссылку
+                </button>
+            </div>
+        </div>
+
+        <!-- Кнопки -->
+        <div class="actions-grid">
+            <button class="action-btn" onclick="window.location.href='index.html'">
+                🎰 Играть
+            </button>
+            <button class="action-btn" onclick="showTopPlayers()">
+                🏆 Топ игроков
+            </button>
+        </div>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>Degen Club © 2024</p>
+            <p>Удачи! 🍀</p>
+        </footer>
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        // Загрузка данных профиля
+        async function loadProfile() {
+            if (!window.currentUser) {
+                showToast('Ошибка загрузки данных', 'error');
+                return;
+            }
+
+            try {
+                const user = await apiRequest(`/api/user/${window.currentUser.id}`);
+                
+                document.getElementById('username').textContent = user.username || currentUser.first_name || 'Anonymous';
+                document.getElementById('rank').textContent = `${user.rank_emoji} ${user.rank_title}`;
+                document.getElementById('balance').textContent = formatNumber(user.balance);
+                document.getElementById('gamesPlayed').textContent = user.games_played;
+                document.getElementById('referrals').textContent = user.referral_count;
+                
+                // Получаем расширенную статистику из истории
+                const history = await apiRequest(`/api/history/${window.currentUser.id}?limit=100`);
+                
+                let totalWon = 0;
+                let totalLost = 0;
+                
+                (history.history || []).forEach(game => {
+                    if (game.result === 'win') {
+                        totalWon += game.payout;
+                    } else if (game.result === 'lose') {
+                        totalLost += game.bet_amount;
+                    }
+                });
+                
+                document.getElementById('totalWon').textContent = formatNumber(totalWon);
+                document.getElementById('totalLost').textContent = formatNumber(totalLost);
+                
+                const total = totalWon + totalLost;
+                const winrate = total > 0 ? Math.round((totalWon / total) * 100) : 0;
+                document.getElementById('winrate').textContent = `${winrate}%`;
+                
+            } catch (error) {
+                console.error('Ошибка загрузки профиля:', error);
+                showToast('Ошибка загрузки профиля', 'error');
+            }
+        }
+
+        // Копировать реферальную ссылку
+        function copyReferralLink() {
+            const botUsername = 'YOUR_BOT_USERNAME'; // Замените на имя вашего бота
+            const refLink = `https://t.me/${botUsername}?start=ref_${window.currentUser?.id || 0}`;
+            copyToClipboard(refLink);
+        }
+
+        // Инициализация
+        window.addEventListener('load', loadProfile);
+    </script>
+</body>
+</html>
